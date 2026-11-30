@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDailySummary, toHighlight } from "../server/memory/dailySummary.js";
+import { buildDailySummary, toHighlight, composeDailySummary, describeMood, normalizeTopics } from "../server/memory/dailySummary.js";
 
 test("daily summary: builds mood, metadata and highlights from aggregated stats", () => {
   const summary = buildDailySummary({
@@ -40,4 +40,38 @@ test("daily summary: highlight truncates text and marks important moments", () =
   assert.equal(highlight.type, "important");
   assert.equal(highlight.emotionalImpact, "SADNESS");
   assert.equal(highlight.content.length, 60 + " → ".length + 60);
+});
+
+test("daily summary: stores subjects and a natural sentence", () => {
+  const summary = buildDailySummary({
+    date: "2026-01-02",
+    count: 2,
+    mood: { happiness: 70, stress: 20, energy: 60 },
+    topics: ["Música", "música", "projetos", "a"],
+    highlights: []
+  });
+
+  assert.deepEqual(summary.topics, ["música", "projetos"]);
+  assert.match(summary.summary, /Conversamos sobre música, projetos/);
+  assert.match(summary.summary, /alegre/);
+  assert.match(summary.summary, /2 momento/);
+});
+
+test("daily summary: describeMood prioritizes stress and low energy", () => {
+  assert.equal(describeMood({ happiness: 80, stress: 70, energy: 80 }), "tensa");
+  assert.equal(describeMood({ happiness: 80, stress: 10, energy: 20 }), "cansada");
+  assert.equal(describeMood({ happiness: 80, stress: 10, energy: 80 }), "alegre");
+  assert.equal(describeMood({ happiness: 20, stress: 10, energy: 80 }), "triste");
+  assert.equal(describeMood({ happiness: 50, stress: 30, energy: 60 }), "tranquila");
+});
+
+test("daily summary: composeDailySummary mentions important moments", () => {
+  const text = composeDailySummary({ topics: ["música"], mood: { happiness: 70 }, count: 5, importantCount: 2 });
+  assert.match(text, /música/);
+  assert.match(text, /2 marcante/);
+});
+
+test("daily summary: normalizeTopics dedupes, trims and limits", () => {
+  const topics = normalizeTopics(["Ab", "ab", "  ", "musica", "musica", "bc", "c", "d", "e", "f", "g", "h"], 3);
+  assert.deepEqual(topics, ["ab", "musica", "bc"]);
 });

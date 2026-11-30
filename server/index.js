@@ -7,7 +7,8 @@ import { fileURLToPath } from "url";
 import {
   loadRecentInteractionsFromDb, loadInteractionsByDate, markAsImportant,
   loadImportantMemoriesFromDb, loadContextMemoriesByTags, listMemoryTypes,
-  seedMemoryTypes, saveRobotStateToDb, loadRobotStateFromDb, loadDailyMemories
+  seedMemoryTypes, saveRobotStateToDb, loadRobotStateFromDb,
+  searchDailyMemories, searchMemory
 } from "./memory/persistence.js";
 import { startDailySummaryWorker, summarizePendingDays } from "./memory/dailySummary.js";
 import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
@@ -177,7 +178,8 @@ const setupApp = async () => {
           likes: pers.likes,
           dislikes: pers.dislikes,
           aspirations: pers.aspirations,
-          knownTopics: pers.knownTopics
+          knownTopics: pers.knownTopics,
+          preferences: pers.preferences
         },
         experience: getExperience(),
         identity
@@ -201,11 +203,42 @@ const setupApp = async () => {
       res.json({ success: true, count: memories.length, tag: tag || null, memories });
     });
 
-    // 🗓️ Resumos diários consolidados (permanentes)
+    // 🗓️ Memória geral: resumos diários com assuntos e datas (filtráveis)
     app.get("/api/daily-memories", async (req, res) => {
       const limit = Math.min(Number(req.query.limit) || 7, 90);
-      const memories = await loadDailyMemories(limit);
+      const memories = await searchDailyMemories({
+        topic: req.query.topic || req.query.assunto,
+        q: req.query.q,
+        date: req.query.date || req.query.data,
+        from: req.query.from,
+        to: req.query.to,
+        limit
+      });
       res.json({ success: true, count: memories.length, memories });
+    });
+
+    // 🔎 Busca unificada por assunto, texto e/ou data
+    app.get("/api/memory/search", async (req, res) => {
+      const limit = Math.min(Number(req.query.limit) || 10, 50);
+      const query = {
+        q: req.query.q,
+        topic: req.query.topic || req.query.assunto,
+        date: req.query.date || req.query.data,
+        from: req.query.from,
+        to: req.query.to
+      };
+      const result = await searchMemory({ ...query, limit });
+      res.json({
+        success: true,
+        query,
+        counts: {
+          interactions: result.interactions.length,
+          contexts: result.contexts.length,
+          important: result.important.length,
+          daily: result.daily.length
+        },
+        ...result
+      });
     });
 
     // 🗓️ Consolidação manual (força o worker a rodar agora)

@@ -25,6 +25,18 @@ const RobotStateSchema = new mongoose.Schema(
       knownTopics: {
         type: [{ topic: String, likeness: Number, interactions: Number }],
         default: []
+      },
+      // ❤️ Evidência de gostos/desgostos (score assinado + confiança)
+      preferences: {
+        type: [{
+          value: String,
+          score: Number,
+          evidence: Number,
+          explicit: Boolean,
+          firstSeen: Date,
+          lastSeen: Date
+        }],
+        default: []
       }
     },
     experience: {

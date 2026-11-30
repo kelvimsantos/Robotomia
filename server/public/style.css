@@ -241,3 +241,34 @@ button:hover {
   accent-color: #38bdf8;
   cursor: pointer;
 }
+/* =========================
+   HUMOR + ASSUNTOS
+========================= */
+#status #emotionLabel {
+  color: #a7f3d0;
+  font-weight: 600;
+}
+
+#topicsLine {
+  margin: -8px auto 22px;
+  max-width: 760px;
+  font-size: 0.95rem;
+  color: #cbd5e1;
+}
+
+#topics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  vertical-align: middle;
+}
+
+.topic-chip {
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  color: #7dd3fc;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.85rem;
+}

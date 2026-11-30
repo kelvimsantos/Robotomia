@@ -47,15 +47,9 @@ window.send = async function() {
     // Atualiza o nome caso o perfil tenha mudado
     if (data.identity && data.identity.name) applyIdentity(data.identity.name);
 
-    // Atualiza status emocional
-    if (data.mood) {
-      document.getElementById('happiness').textContent = Math.round(data.mood.happiness || 0);
-      document.getElementById('energy').textContent = Math.round(data.mood.energy || 0);
-      document.getElementById('stress').textContent = Math.round(data.mood.stress || 0);
-      
-      // Atualiza olhos
-      updateEyes(data.mood);
-    }
+    // Atualiza status emocional + assuntos da mensagem (substitui, não acumula)
+    renderMood(data.mood);
+    if (Array.isArray(data.topics)) renderTopics(data.topics);
     
   } catch (err) {
     console.error('❌ ERRO:', err);
@@ -74,12 +68,21 @@ async function loadCurrentState() {
     if (!res.ok) return;
     const data = await res.json();
     const mood = data.mood || data;
-    if (mood.happiness !== undefined) {
-      document.getElementById('happiness').textContent = Math.round(mood.happiness);
-      document.getElementById('energy').textContent = Math.round(mood.energy);
-      document.getElementById('stress').textContent = Math.round(mood.stress);
-      updateEyes(mood);
+    if (mood && mood.happiness !== undefined) {
+      renderMood(mood);
       console.log('📊 Estado del servidor:', mood);
+    }
+
+    // Assuntos que ela já conhece (para o painel não ficar vazio ao abrir)
+    const known = data.personality && data.personality.knownTopics;
+    if (Array.isArray(known)) {
+      const top = known
+        .slice()
+        .sort((a, b) => (b.interactions || 0) - (a.interactions || 0))
+        .map((t) => t.topic)
+        .filter(Boolean)
+        .slice(0, 6);
+      renderTopics(top);
     }
     if (data.identity && data.identity.name) {
       applyIdentity(data.identity.name);
@@ -121,11 +124,74 @@ window.renameRobot = async function () {
   }
 };
 
+// ============ HUMOR + ASSUNTOS ============
+const EMOTION_LABELS = {
+  JOY: 'alegre',
+  CURIOSITY: 'curiosa',
+  NEUTRAL: 'neutra',
+  SADNESS: 'triste',
+  ANGER: 'irritada',
+  FEAR: 'receosa',
+  SHAME: 'envergonhada',
+  SURPRISE: 'surpresa',
+  CALM: 'calma'
+};
+
+function emotionLabel(emotion) {
+  const key = String(emotion || '').toUpperCase();
+  return EMOTION_LABELS[key] || (key ? key.toLowerCase() : '—');
+}
+
+// Substitui o status na tela (nunca acumula).
+function renderMood(mood) {
+  if (!mood || typeof mood !== 'object') return;
+  const happiness = Number(mood.happiness);
+  const energy = Number(mood.energy);
+  const stress = Number(mood.stress);
+
+  const setValue = (id, value) => {
+    const el = document.getElementById(id);
+    if (el && Number.isFinite(value)) el.textContent = Math.round(value);
+  };
+  setValue('happiness', happiness);
+  setValue('energy', energy);
+  setValue('stress', stress);
+
+  const label = document.getElementById('emotionLabel');
+  if (label) label.textContent = emotionLabel(mood.emotion);
+
+  updateEyes({
+    happiness: Number.isFinite(happiness) ? happiness : 50,
+    energy: Number.isFinite(energy) ? energy : 50,
+    stress: Number.isFinite(stress) ? stress : 50
+  });
+}
+
+// Substitui os assuntos na tela (chips), sem innerHTML (evita injeção).
+function renderTopics(topics) {
+  const el = document.getElementById('topics');
+  if (!el) return;
+  const list = Array.isArray(topics) ? topics : [];
+  const seen = new Set();
+  el.textContent = '';
+
+  for (const raw of list) {
+    const value = String(raw || '').trim().toLowerCase();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    const chip = document.createElement('span');
+    chip.className = 'topic-chip';
+    chip.textContent = value;
+    el.appendChild(chip);
+  }
+  if (seen.size === 0) el.textContent = '—';
+}
+
 // ============ FUNÇÃO DOS OLHOS ============
 function updateEyes(mood) {
   const eyes = document.getElementById('eyes');
-  
-  if (!eyes) return;
+
+  if (!eyes || !mood) return;
   
   if (mood.stress > 60) {
     eyes.className = 'stressed';

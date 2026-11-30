@@ -9,14 +9,19 @@ import {
 } from "../memory/persistence.js";
 
 const STOPWORDS = new Set([
-  "para", "porque", "quando", "sobre", "coisa", "quem", "como", "onde",
+  "para", "porque", "quando", "sobre", "coisa", "coisas", "quem", "como", "onde",
   "você", "vocês", "estou", "está", "estão", "estamos", "minha", "minhas",
-  "meu", "meus", "nossa", "nosso", "muito", "pouco", "tudo", "todo", "essa",
-  "esse", "isso", "saber", "fazer", "gosta", "quer", "pode", "deve",
-  "precisa", "também", "ainda", "agora", "depois", "então", "mas", "geral",
+  "meu", "meus", "nossa", "nosso", "muito", "pouco", "tudo", "todo", "toda",
+  "essa", "esse", "esta", "este", "isso", "aqui", "ali", "saber", "fazer",
+  "gosta", "gosto", "odeio", "odeia", "quer", "quero", "queria", "pode", "deve",
+  "precisa", "também", "tambem", "ainda", "agora", "depois", "antes", "então",
+  "entao", "mas", "geral", "vamos", "vou", "vai", "falar", "falando", "falamos",
+  "conversar", "conversando", "conversamos", "hoje", "ontem", "amanhã", "amanha",
+  "tenho", "tinha", "estava", "estive", "acho", "penso", "fiz", "feito", "ser",
+  "sou", "era", "foi", "tem", "bem", "mal", "sim", "não", "nao", "qual", "quais",
   "lembra", "lembro", "lembrar", "memória", "memorias", "memoria", "conta",
-  "fala", "dizer", "sendo", "estava", "estiver", "temos", "teria", "ficar",
-  "lembrabas", "lembras", "falamos", "falam", "hablamos", "recuerdas", "recuerdan"
+  "fala", "dizer", "sendo", "estiver", "temos", "teria", "ficar",
+  "lembrabas", "lembras", "falam", "hablamos", "recuerdas", "recuerdan"
 ]);
 
 // 🔎 Limpa e normaliza as tags extraídas do texto (remove ruído/stopwords)

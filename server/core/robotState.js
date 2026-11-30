@@ -1,3 +1,5 @@
+import { selectPromoted, seedPreferencesFromLists } from "./preferences.js";
+
 export const robotState = {
   identity: {
     name: "Luna",
@@ -22,21 +24,46 @@ export const robotState = {
     dislikes: ["ser ignorada", "silêncio longo"],
     aspirations: ["aprender", "conectar", "explorar"],
     knownTopics: [], // { topic, likeness (0-100), interactions }
+    // ❤️ evidência de gostos/desgostos: { value, score, evidence, explicit, firstSeen, lastSeen }
+    // começa com as preferências iniciais já semeadas (não somem no 1º aprendizado)
+    preferences: seedPreferencesFromLists(
+      ["conversar", "aprender", "projetos"],
+      ["ser ignorada", "silêncio longo"]
+    ),
   },
 
   lastUpdated: new Date(),
   lastActivityAt: new Date(),
 };
 
-// 🧠 Restaura personalidade + aspiraciones desde o banco (Mongo)
-export function restoreRobotState({ traits, likes, dislikes, aspirations, knownTopics } = {}) {
+// 🧠 Restaura personalidade + aspirações desde o banco (Mongo)
+export function restoreRobotState({ traits, likes, dislikes, aspirations, knownTopics, preferences } = {}) {
   if (traits) robotState.personality.traits = traits;
   if (likes) robotState.personality.likes = likes;
   if (dislikes) robotState.personality.dislikes = dislikes;
   if (aspirations) robotState.personality.aspirations = aspirations;
   if (knownTopics) robotState.personality.knownTopics = knownTopics;
+
+  // Preferências com evidência (novo). Bancos antigos só tinham listas:
+  // semeia a partir delas para não perder o que já era gosto/desgosto.
+  if (Array.isArray(preferences) && preferences.length > 0) {
+    robotState.personality.preferences = preferences;
+  } else if (likes || dislikes) {
+    robotState.personality.preferences = seedPreferencesFromLists(likes || [], dislikes || []);
+  }
+  if (robotState.personality.preferences.length > 0) {
+    const promoted = selectPromoted(robotState.personality.preferences);
+    robotState.personality.likes = promoted.likes;
+    robotState.personality.dislikes = promoted.dislikes;
+  }
+
   robotState.lastUpdated = new Date();
   console.log("🧠 Personalidade restaurada desde o banco:", robotState.personality);
+}
+
+// ❤️ Preferências com evidência (cópia defensiva)
+export function getPreferences() {
+  return (robotState.personality.preferences || []).map((p) => ({ ...p }));
 }
 
 // 🆔 Identidade (nome/persona) — o criador pode escolher quando quiser

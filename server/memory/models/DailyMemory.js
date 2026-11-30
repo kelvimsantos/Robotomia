@@ -38,6 +38,10 @@ const DailyMemorySchema = new mongoose.Schema({
     dislikesAdded: { type: [String], default: [] },
   },
 
+  // 🧠 Memória geral do dia: assuntos e uma frase natural para lembrar/buscar.
+  topics: { type: [String], default: [] },
+  summary: { type: String, default: "" },
+
   metadata: {
     interactionCount: { type: Number, default: 0 },
     firstInteraction: { type: Date, default: null },
@@ -52,5 +56,7 @@ const DailyMemorySchema = new mongoose.Schema({
 
 // Um resumo por dia. Garante idempotência do worker de consolidação.
 DailyMemorySchema.index({ date: 1 }, { unique: true });
+// Busca da memória geral por assunto, mais recente primeiro.
+DailyMemorySchema.index({ topics: 1, date: -1 });
 
 export default mongoose.model("DailyMemory", DailyMemorySchema);

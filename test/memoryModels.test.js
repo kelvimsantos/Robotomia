@@ -21,6 +21,10 @@ test("daily model: date is unique to keep one summary per day", () => {
   assert.ok(hasIndex(DailyMemory.schema, "date", (opts) => opts.unique === true));
 });
 
+test("daily model: subjects are indexed with date for search", () => {
+  assert.ok(DailyMemory.schema.indexes().some(([keys]) => keys.topics === 1 && keys.date === -1));
+});
+
 test("daily worker: does nothing (no DB calls) when Mongo is not connected", async () => {
   const result = await summarizePendingDays({ days: 7 });
   assert.equal(result.ran, false);

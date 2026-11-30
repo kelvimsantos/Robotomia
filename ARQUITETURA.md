@@ -11,17 +11,44 @@ Implementado:
 - momentos importantes e resumos diários não expiram;
 - worker de resumo diário catch-up e idempotente (`server/memory/dailySummary.js`),
   disparado no boot e por intervalo — funciona mesmo com o Render free hibernando;
+- **memória geral com data + assuntos**: cada resumo diário guarda `topics[]` e uma
+  frase natural (`summary`), e volta ao prompt por relevância ao assunto atual
+  (e nos pedidos explícitos de memória), de forma orgânica;
+- **busca fácil por assunto/data/texto**: `GET /api/memory/search` (interações,
+  contextos, importantes e resumos) e filtros em `GET /api/daily-memories`;
+- **gostos/desgostos com evidência e confiança**: uma emoção isolada não vira
+  preferência; explícito pesa mais; contradição troca de lado; nada é descartado
+  silenciosamente (`server/core/preferences.js`);
 - contextos gravados em lote e sem duplicar o texto completo (só guardam
   `fullContext` quando são importantes);
-- rotas `GET /api/daily-memories` e `POST /api/memory/consolidate`.
+- stopwords de português ampliadas na extração de assuntos;
+- **front sincronizado**: exibe humor (números + rótulo em português) e assuntos;
+  o `/chat` devolve `topics` e `knownTopics`, e o painel **substitui** os valores a
+  cada resposta e ao carregar a página (assuntos conhecidos no boot).
 
-Pendente:
+Pendente (ordem sugerida):
 
-- confiança/evidência para gostos e desgostos (não transformar uma emoção isolada
-  em preferência permanente);
-- stopwords de português no `topicAnalyzer`;
-- telemetria do corpo em coleção `events` com TTL curto, Event Bus e registro de
-  capacidades/permissões.
+1. **persona/modo por assunto**: um tom por categoria (tecnologia, música, comida…)
+   injetado no prompt, com fallback "geral" — usando o `detectTopicType` que já existe;
+2. **tempo/engajamento por assunto**: `{ messages, lastSeen, estimatedMinutes }` com
+   clamp por sessão (gap curto conta; gap longo não), chamado de estimativa;
+3. **memória semântica**: embeddings para recall por paráfrase/sinônimo e
+   reconciliação de memórias contraditórias (a busca atual é por assunto/data/texto);
+4. **narrativa de si**: autobiografia curta resumida (não só o dia) usada no prompt;
+5. **backfill opcional de TTL** para documentos antigos (sem `expiresAt`);
+6. telemetria do corpo em coleção `events` com TTL curto, Event Bus e registro de
+   capacidades/permissões;
+7. **front**: exibir gostos/desgostos, histórico de busca (`/api/memory/search`) e a
+   memória geral com data; hoje o painel cobre humor + assuntos da conversa.
+
+Como consultar a memória:
+
+```bash
+curl "http://localhost:3000/api/daily-memories?topic=musica"
+curl "http://localhost:3000/api/daily-memories?from=2026-01-01&to=2026-01-31"
+curl "http://localhost:3000/api/memory/search?topic=projetos&date=2026-01-02"
+curl "http://localhost:3000/api/memory/search?q=aniversario"
+```
 
 ## 1. Objetivo
 

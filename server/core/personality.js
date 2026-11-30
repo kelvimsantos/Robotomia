@@ -1,5 +1,6 @@
 // server/core/personality.js - VERSÃO COMPLETA (aprendizado real)
 import { robotState, bumpKnownTopic, getKnownTopics } from "./robotState.js";
+import { mergePreference, selectPromoted } from "./preferences.js";
 
 // Função para obter personalidade atual (traços + gostos + aspirações + conhecimento)
 export function getPersonality() {
@@ -9,11 +10,20 @@ export function getPersonality() {
     dislikes: [...robotState.personality.dislikes],
     aspirations: [...robotState.personality.aspirations],
     knownTopics: getKnownTopics(),
+    preferences: (robotState.personality.preferences || []).map((p) => ({ ...p })),
     lastUpdated: robotState.lastUpdated
   };
 }
 
-// 🧠 Aprende de verdade com a interação: tópico + emoção → gosto/não-gosto + afinidade
+// ❤️ Recalcula likes/dislikes promovidos a partir das evidências (score).
+function rebuildPromotedPreferences() {
+  const { likes, dislikes } = selectPromoted(robotState.personality.preferences || []);
+  robotState.personality.likes = likes;
+  robotState.personality.dislikes = dislikes;
+}
+
+// 🧠 Aprende de verdade com a interação: tópico + emoção → afinidade + evidência.
+// Uma emoção isolada NÃO vira preferência: precisa cruzar o limiar de confiança.
 export function learnFromInteraction(topic, emotion, intensity = 1) {
   if (!topic || !emotion) return;
   const e = String(emotion).toUpperCase();
@@ -26,47 +36,38 @@ export function learnFromInteraction(topic, emotion, intensity = 1) {
   const likeDelta = positive ? 8 * intensity : negative ? -10 * intensity : 1 * intensity;
   bumpKnownTopic(topic, likeDelta);
 
-  if (positive && !robotState.personality.likes.includes(topic)) {
-    robotState.personality.likes.push(topic);
-    robotState.personality.likes = robotState.personality.likes.slice(-12);
-    console.log(`✅ LunaTech agora GOSTA de: ${topic}`);
-  }
-  if (negative && !robotState.personality.dislikes.includes(topic)) {
-    robotState.personality.dislikes.push(topic);
-    robotState.personality.dislikes = robotState.personality.dislikes.slice(-12);
-    console.log(`❌ LunaTech agora NÃO gosta de: ${topic}`);
+  const preferenceDelta = positive ? 1 * intensity : negative ? -1 * intensity : 0;
+  if (preferenceDelta !== 0) {
+    robotState.personality.preferences = mergePreference(robotState.personality.preferences, {
+      value: topic,
+      delta: preferenceDelta
+    });
+    rebuildPromotedPreferences();
+    console.log(`❤️ Evidência registrada: ${topic} (score ${preferenceDelta > 0 ? "+" : ""}${preferenceDelta})`);
   }
 
   robotState.lastUpdated = new Date();
 }
 
 // 💥 Preferência explícita devolvida pela IA (ex: usuário revela que ama algo)
+// Pesa mais que inferência e é promovida na hora.
 export function applyExplicitPreference({ type, value } = {}) {
   if (!value || typeof value !== "string") return null;
   const v = value.trim().toLowerCase();
   if (!v) return null;
-  const t = String(type || "").toLowerCase();
+  const isDislike = String(type || "").toLowerCase() === "dislike";
 
-  if (t === "dislike") {
-    if (!robotState.personality.dislikes.includes(v)) {
-      robotState.personality.dislikes.push(v);
-      robotState.personality.dislikes = robotState.personality.dislikes.slice(-12);
-      console.log(`💥 Preferência registrada (não gosta): ${v}`);
-    }
-    bumpKnownTopic(v, -8);
-    robotState.lastUpdated = new Date();
-    return { type: "dislike", value: v };
-  }
-
-  // like (padrão): vira um gosto + afinidade
-  if (!robotState.personality.likes.includes(v)) {
-    robotState.personality.likes.push(v);
-    robotState.personality.likes = robotState.personality.likes.slice(-12);
-    console.log(`💥 Preferência registrada (gosta): ${v}`);
-  }
-  bumpKnownTopic(v, 8);
+  robotState.personality.preferences = mergePreference(robotState.personality.preferences, {
+    value: v,
+    delta: isDislike ? -2 : 2,
+    explicit: true
+  });
+  bumpKnownTopic(v, isDislike ? -8 : 8);
+  rebuildPromotedPreferences();
   robotState.lastUpdated = new Date();
-  return { type: "like", value: v };
+
+  console.log(`💥 Preferência explícita registrada (${isDislike ? "não gosta" : "gosta"}): ${v}`);
+  return { type: isDislike ? "dislike" : "like", value: v };
 }
 
 // 🎯 Gera novas aspirações a partir do que mais gosta (tópico com afinidade alta =

@@ -13,6 +13,7 @@ import mongoose from "mongoose";
 import InteractionMemory from "./models/InteractionMemory.js";
 import DailyMemory from "./models/DailyMemory.js";
 import { saveDailyMemoryIfAbsent } from "./persistence.js";
+import { normalizePreferenceValue } from "../core/preferences.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HIGHLIGHT_LIMIT = 10;
@@ -32,18 +33,60 @@ export function toHighlight(doc = {}) {
   };
 }
 
+// 🏷️ Normaliza e deduplica os assuntos do dia (usados na busca por assunto).
+export function normalizeTopics(topics = [], limit = 8) {
+  const seen = new Set();
+  const result = [];
+  for (const raw of Array.isArray(topics) ? topics : []) {
+    const value = normalizePreferenceValue(raw);
+    if (!value || value.length < 2 || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
+// 🎭 Rótulo humano do humor médio do dia.
+export function describeMood(mood = {}) {
+  const h = toNumber(mood.happiness);
+  const s = toNumber(mood.stress);
+  const e = toNumber(mood.energy);
+  if (s >= 65) return "tensa";
+  if (e <= 35) return "cansada";
+  if (h >= 65) return "alegre";
+  if (h <= 35) return "triste";
+  return "tranquila";
+}
+
+// 📝 Frase natural da memória geral (determinística, sem depender de IA).
+export function composeDailySummary({ topics = [], mood = {}, count = 0, importantCount = 0 } = {}) {
+  const theme = topics.length
+    ? `Conversamos sobre ${topics.slice(0, 3).join(", ")}.`
+    : "Dia de conversas variadas.";
+  const moodText = `Humor: ${describeMood(mood)}.`;
+  const volume = `${count} momento(s)${importantCount > 0 ? `, ${importantCount} marcante(s)` : ""}.`;
+  return `${theme} ${moodText} ${volume}`.trim();
+}
+
 // 🧱 Monta o documento de resumo a partir de estatísticas já agregadas.
 // Função pura (sem banco) para ser testável.
-export function buildDailySummary({ date, count = 0, mood = {}, firstInteraction = null, lastInteraction = null, highlights = [] } = {}) {
+export function buildDailySummary({ date, count = 0, mood = {}, firstInteraction = null, lastInteraction = null, highlights = [], topics = [], importantCount = 0, summary = "" } = {}) {
+  const moodSummary = {
+    happiness: Math.round(toNumber(mood.happiness)),
+    stress: Math.round(toNumber(mood.stress)),
+    energy: Math.round(toNumber(mood.energy))
+  };
+  const cleanTopics = normalizeTopics(topics);
+  const important = importantCount || (Array.isArray(highlights) ? highlights.filter((h) => h.important).length : 0);
+
   return {
     date,
-    moodSummary: {
-      happiness: Math.round(toNumber(mood.happiness)),
-      stress: Math.round(toNumber(mood.stress)),
-      energy: Math.round(toNumber(mood.energy))
-    },
+    moodSummary,
     highlights: (Array.isArray(highlights) ? highlights : []).map(toHighlight),
     personalityChanges: { likesAdded: [], dislikesAdded: [] },
+    topics: cleanTopics,
+    summary: summary || composeDailySummary({ topics: cleanTopics, mood: moodSummary, count: toNumber(count), importantCount: important }),
     metadata: {
       interactionCount: toNumber(count),
       firstInteraction: firstInteraction || null,
@@ -74,7 +117,8 @@ export async function summarizeDay(dateStr) {
         stress: { $avg: "$mood.stress" },
         energy: { $avg: "$mood.energy" },
         first: { $min: "$createdAt" },
-        last: { $max: "$createdAt" }
+        last: { $max: "$createdAt" },
+        importantCount: { $sum: { $cond: ["$important", 1, 0] } }
       }
     }
   ]);
@@ -88,13 +132,24 @@ export async function summarizeDay(dateStr) {
     .limit(HIGHLIGHT_LIMIT)
     .lean();
 
+  // 🏷️ Assuntos do dia por frequência (alimenta a busca por assunto/data).
+  const topicRows = await InteractionMemory.aggregate([
+    { $match: { createdAt: { $gte: start, $lte: end } } },
+    { $unwind: "$topics" },
+    { $group: { _id: "$topics", count: { $sum: 1 } } },
+    { $sort: { count: -1 } },
+    { $limit: 8 }
+  ]);
+
   const summary = buildDailySummary({
     date: dateStr,
     count: stats.count,
     mood: { happiness: stats.happiness, stress: stats.stress, energy: stats.energy },
     firstInteraction: stats.first,
     lastInteraction: stats.last,
-    highlights: highlightDocs
+    highlights: highlightDocs,
+    topics: topicRows.map((t) => t._id),
+    importantCount: stats.importantCount || 0
   });
 
   const saved = await saveDailyMemoryIfAbsent(summary);

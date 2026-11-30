@@ -11,6 +11,7 @@ import {
   contextRetentionDays,
   expiryForRetention
 } from "./retention.js";
+import { normalizePreferenceValue } from "../core/preferences.js";
 
 // ---------- INTERAÇÕES (momentos) ----------
 
@@ -338,4 +339,90 @@ export async function loadDailyMemories(limit = 7) {
     console.error("❌ Erro ao carregar resumos diários:", error.message);
     return [];
   }
+}
+
+// ---------- BUSCA (assuntos, datas e memórias) ----------
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Converte date/from/to (YYYY-MM-DD) em intervalo de Date (UTC).
+function dateRange({ date, from, to } = {}) {
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
+    return {
+      $gte: new Date(`${date}T00:00:00.000Z`),
+      $lte: new Date(`${date}T23:59:59.999Z`)
+    };
+  }
+  const range = {};
+  if (from) range.$gte = new Date(`${from}T00:00:00.000Z`);
+  if (to) range.$lte = new Date(`${to}T23:59:59.999Z`);
+  return Object.keys(range).length > 0 ? range : null;
+}
+
+// 🧠 Memória GERAL relevante ao assunto atual (para lembrar sem ser pedido).
+export async function loadRelevantDailyMemories(tags = [], limit = 2) {
+  try {
+    const clean = [...new Set((Array.isArray(tags) ? tags : []).map(normalizePreferenceValue).filter(Boolean))];
+    if (clean.length === 0) return [];
+    return await DailyMemory.find({ topics: { $in: clean } })
+      .sort({ date: -1 })
+      .limit(limit)
+      .lean();
+  } catch (error) {
+    console.error("❌ Erro ao buscar memória geral por assunto:", error.message);
+    return [];
+  }
+}
+
+// 🔎 Busca resumos diários por assunto, texto e/ou intervalo de datas.
+export async function searchDailyMemories({ topic, q, date, from, to, limit = 10 } = {}) {
+  try {
+    const filter = {};
+    if (topic) filter.topics = normalizePreferenceValue(topic);
+    if (q) filter.summary = new RegExp(escapeRegex(q), "i");
+    if (date) filter.date = date;
+    else if (from || to) {
+      filter.date = {};
+      if (from) filter.date.$gte = from;
+      if (to) filter.date.$lte = to;
+    }
+    return await DailyMemory.find(filter).sort({ date: -1 }).limit(limit).lean();
+  } catch (error) {
+    console.error("❌ Erro ao buscar resumos diários:", error.message);
+    return [];
+  }
+}
+
+// 🔎 Busca unificada: interações, contextos, importantes e memória geral.
+export async function searchMemory({ q, topic, date, from, to, limit = 10 } = {}) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
+  const topicValue = topic ? normalizePreferenceValue(topic) : null;
+  const rx = q ? new RegExp(escapeRegex(q), "i") : null;
+  const range = dateRange({ date, from, to });
+
+  const interactionFilter = {};
+  if (topicValue) interactionFilter.topics = topicValue;
+  if (rx) interactionFilter.$or = [{ user: rx }, { bot: rx }];
+  if (range) interactionFilter.createdAt = range;
+
+  const contextFilter = {};
+  if (topicValue) contextFilter.tag = topicValue;
+  if (rx) contextFilter.summary = rx;
+  if (range) contextFilter.date = range;
+
+  const importantFilter = {};
+  if (topicValue) importantFilter.topics = topicValue;
+  if (rx) importantFilter.$or = [{ user: rx }, { bot: rx }];
+  if (range) importantFilter.createdAt = range;
+
+  const [interactions, contexts, important, daily] = await Promise.all([
+    InteractionMemory.find(interactionFilter).sort({ createdAt: -1 }).limit(safeLimit).lean().catch(() => []),
+    ContextMemory.find(contextFilter).sort({ date: -1 }).limit(safeLimit).lean().catch(() => []),
+    ImportantMemory.find(importantFilter).sort({ createdAt: -1 }).limit(safeLimit).lean().catch(() => []),
+    searchDailyMemories({ topic: topicValue, q, date, from, to, limit: safeLimit })
+  ]);
+
+  return { interactions, contexts, important, daily };
 }

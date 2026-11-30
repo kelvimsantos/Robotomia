@@ -15,7 +15,8 @@ import { addInteraction, getRecentInteractions, seedWorkingMemoryFromDb } from "
 import {
   saveInteractionToDb, saveRobotStateToDb, loadRobotStateFromDb,
   loadRecentInteractionsFromDb, loadImportantMemoriesFromDb, markAsImportant,
-  loadInteractionsSince, searchInteractions, saveContextMemoriesBatch
+  loadInteractionsSince, searchInteractions, saveContextMemoriesBatch,
+  loadRelevantDailyMemories, loadDailyMemories
 } from "../memory/persistence.js";
 import { getPersonality, learnFromInteraction, maybeGenerateAspiration, applyExplicitPreference } from "../core/personality.js";
 import {
@@ -89,6 +90,10 @@ export async function talkToLuna(userInput) {
     const recall = await recallByTags(allTopics, 2);
     console.log(`🧠 Recall: ${recall.found ? recall.items.length + ' lembrança(s) por tag' : 'nada espontâneo'}`);
 
+    // 🗓️ MEMÓRIA GERAL relevante ao assunto atual (resumos de dias passados)
+    const dailyRecall = await loadRelevantDailyMemories(allTopics, 2);
+    console.log(`🧠 Memória geral: ${dailyRecall.length} dia(s) relacionado(s)`);
+
     // 📜 Sección de memória para el prompt (con datas), solo si se pregunta
     const fmtDate = (d) => {
       try { return new Date(d).toISOString().slice(0, 16).replace('T', ' '); } catch { return '?'; }
@@ -109,9 +114,16 @@ ${recall.items.map(r => {
 }).join('\n')}
 ` : '';
 
+    // 🗓️ MEMÓRIA GERAL (dias passados resumidos, com data + assuntos)
+    const dailySection = dailyRecall.length > 0 ? `
+MEMÓRIA GERAL (dias passados resumidos, com data e assuntos — lembranças reais; use com naturalidade, só se ajudar, NUNCA como relatório):
+${dailyRecall.map(d => `- [${d.date}]${d.topics && d.topics.length ? ` assuntos: ${d.topics.slice(0, 4).join(", ")} —` : ""} ${d.summary || ""}`).join('\n')}
+` : '';
+
     // 📜 Consulta EXPLÍCITA de memória (o usuário pediu para lembrar) — por datas
     let explicitMemorySection = '';
     if (wantsMemory) {
+      const recentDays = await loadDailyMemories(3);
       explicitMemorySection = `
 MOMENTOS IMPORTANTES (com datas reais) — use só porque o usuário pediu memória:
 ${importantMemories.length > 0
@@ -125,6 +137,10 @@ ${dateMemories.length > 0
 ${searchedMemories.length > 0 ? `
 POSSÍVEL RELAÇÃO (busca por palavras da pergunta):
 ${searchedMemories.map(m => `- [${fmtDate(m.createdAt)}] usuário: "${m.user}" → ${getIdentity().name}: "${String(m.bot).substring(0, 80)}"`).join('\n')}` : ''}
+DIAS RECENTES (memória geral resumida, com assuntos):
+${recentDays.length > 0
+    ? recentDays.map(d => `- [${d.date}]${d.topics && d.topics.length ? ` assuntos: ${d.topics.slice(0, 4).join(", ")} —` : ""} ${d.summary || ""}`).join('\n')
+    : '- Nenhum resumo diário ainda'}
 `;
     }
 
@@ -160,6 +176,7 @@ ${JSON.stringify(textResult.delta)}
 CONVERSA RECENTE (quem está falando contigo):
 ${recentForPrompt.length > 0 ? recentForPrompt.join('\n') : '- Nenhuma conversa recente'}
 ${recallSection}
+${dailySection}
 ${explicitMemorySection}
 ASPIRAÇÕES ATUAIS: ${getAspirations().join(', ') || 'nenhuma ainda'}
 
@@ -225,8 +242,8 @@ REGRAS:
     addInteraction(userInput, aiReply, aiEmotion);
 
     // 🧠 aprende gostos/não-gostos + afinidade por tópico (base das relações)
-    const learnedTopics = extractAllTopics(userInput);
-    learnedTopics.forEach(t => learnFromInteraction(t, aiEmotion, 1));
+    // usa os tópicos já limpos (sem stopwords) para não aprender ruído
+    allTopics.forEach(t => learnFromInteraction(t, aiEmotion, 1));
 
     // 🎯 novas aspirações a partir dos tópicos mais amados (vontade de explorar)
     maybeGenerateAspiration();
@@ -245,6 +262,11 @@ REGRAS:
       reply: aiReply,
       emotion: aiEmotion,
       mood: updatedEmotion, // happiness, stress, energy, emotion, lastUpdated
+      topics: allTopics,
+      knownTopics: getKnownTopics()
+        .slice()
+        .sort((a, b) => (b.interactions || 0) - (a.interactions || 0))
+        .slice(0, 6),
       identity: getIdentity(),
       recall: recall.found ? recall.items : [],
       calibration: {
@@ -390,7 +412,8 @@ async function persistAfterChat(userInput, aiReply, aiEmotion, impactScore = 0, 
         likes: pers.likes,
         dislikes: pers.dislikes,
         aspirations: pers.aspirations,
-        knownTopics: pers.knownTopics
+        knownTopics: pers.knownTopics,
+        preferences: pers.preferences
       },
       experience: getExperience(),
       identity: getIdentity()
