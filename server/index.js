@@ -14,6 +14,7 @@ import { startDailySummaryWorker, summarizePendingDays } from "./memory/dailySum
 import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
 import { getPersonality } from "./core/personality.js";
 import { resolvePersona } from "./core/persona.js";
+import { chooseAnimation } from "./core/animationDirector.js";
 import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
 import { getRecentInteractions } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
@@ -111,11 +112,14 @@ const setupApp = async () => {
       const persona = resolvePersona({
         topics: getKnownTopics().slice(0, 3).map((t) => t.topic)
       });
+      const animation = chooseAnimation({ mood });
       res.json({
         success: true,
         identity: getIdentity(),
         mood, // happiness, stress, energy, emotion
         persona: { id: persona.id, label: persona.label },
+        animation: animation.name,
+        animationInfo: animation,
         personality: {
           ...pers,
           aspirations: getAspirations(),

@@ -26,6 +26,7 @@ import {
 } from "../core/robotState.js";
 import { resolvePersona, personaPromptSection } from "../core/persona.js";
 import { buildSelfNarrative } from "../core/narrative.js";
+import { chooseAnimation, normalizeAnimation } from "../core/animationDirector.js";
 import { extractAllTopics } from "../core/topicAnalyzer.js";
 import { cleanTags, recallByTags } from "../core/recall.js";
 
@@ -199,11 +200,12 @@ USUÁRIO DISSE:
 "${userInput}"
 
 RESPONDA EXCLUSIVAMENTE em JSON válido (sem markdown, sem texto fora). Formato (campos SEMPRE presentes):
-{"emotion":"JOY","reply":"<sua resposta real>","delta":{"happiness":5,"stress":-3,"energy":2},"save_important":false,"context_note":"<insight/contexto que vale lembrar, se houver>","preference":null}
+{"emotion":"JOY","reply":"<sua resposta real>","animation":"normal","delta":{"happiness":5,"stress":-3,"energy":2},"save_important":false,"context_note":"<insight/contexto que vale lembrar, se houver>","preference":null}
 
 REGRAS:
 - "emotion": JOY, CURIOSITY, ANGER, SADNESS, SHAME ou NEUTRAL
 - "reply": resposta natural em português, refletindo seu estado emocional e personalidade
+- "animation": escolha UM campo conforme a intenção/emoção da pergunta e da sua resposta: normal, feliz, triste, andando ou brincando (ex: convite para passear = andando; brincadeira = brincando)
 - "delta": SEMPRE obrigatório — os 3 números calculados (pode ser 0 se nada mudou), comparando com seu estado ANTERIOR
 - "save_important": true APENAS se este momento merece ficar marcado (confissão, elogio forte, data importante, objetivo do usuário)
 - "context_note": frase curta que resume o contexto que vale guardar sobre o assunto (ex: "usuário adora música dos anos 80")
@@ -276,10 +278,21 @@ REGRAS:
     ========================= */
     console.log('✅ Chat finalizado. Estado:', updatedEmotion);
 
+    const aiAnimation = normalizeAnimation(parsed.animation);
+    const animation = aiAnimation
+      ? { name: aiAnimation, source: "ia", reason: "escolha da IA" }
+      : chooseAnimation({
+        message: userInput,
+        reply: aiReply,
+        mood: updatedEmotion
+      });
+
     return {
       reply: aiReply,
       emotion: aiEmotion,
       mood: updatedEmotion, // happiness, stress, energy, emotion, lastUpdated
+      animation: animation.name,
+      animationInfo: animation,
       topics: allTopics,
       knownTopics: getKnownTopics()
         .slice()

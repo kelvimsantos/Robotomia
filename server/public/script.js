@@ -55,7 +55,8 @@ window.send = async function() {
       renderChipList('likes', data.personality.likes);
       renderChipList('dislikes', data.personality.dislikes);
     }
-    
+    if (autoAnimationEnabled()) applyAnimation(data.animation, data.animationInfo);
+
   } catch (err) {
     console.error('❌ ERRO:', err);
     responseEl.textContent = 'Erro ao falar com o robô 😣';
@@ -79,6 +80,7 @@ async function loadCurrentState() {
     }
 
     renderPersona(data.persona);
+    if (autoAnimationEnabled()) applyAnimation(data.animation, data.animationInfo);
 
     // Preferências e assuntos que ela já conhece (para o painel não ficar vazio ao abrir)
     const pers = data.personality || {};
@@ -478,6 +480,99 @@ function addSaveButton() {
 }
 
 // ============ CORPO 3D: CONFIG ============
+const VIEW_MODE_KEY = 'lunaViewMode';
+const AUTO_ANIMATION_KEY = 'luna.autoAnimation';
+
+function autoAnimationEnabled() {
+  const el = document.getElementById('bodyAutoAnimation');
+  if (el) return el.checked;
+  try {
+    return localStorage.getItem(AUTO_ANIMATION_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function setViewMode(mode) {
+  const next = mode === 'body' ? 'body' : 'face';
+  const face = document.getElementById('faceView');
+  const body = document.getElementById('bodySection');
+  const faceBtn = document.getElementById('viewFaceBtn');
+  const bodyBtn = document.getElementById('viewBodyBtn');
+
+  if (face) face.hidden = next !== 'face';
+  if (body) body.hidden = next !== 'body';
+  if (faceBtn) faceBtn.classList.toggle('active', next === 'face');
+  if (bodyBtn) bodyBtn.classList.toggle('active', next === 'body');
+
+  try {
+    localStorage.setItem(VIEW_MODE_KEY, next);
+  } catch {}
+
+  if (next === 'body' && window.Body3D && typeof window.Body3D.resize === 'function') {
+    setTimeout(() => window.Body3D.resize(), 80);
+  }
+}
+window.setViewMode = setViewMode;
+
+function applyAnimation(animation, info) {
+  if (!animation) return;
+  if (window.Body3D) window.Body3D.setAnimation(animation);
+  const select = document.getElementById('bodyAnimation');
+  if (select) select.value = animation;
+  if (info && info.reason) bodyStatus(`IA: ${animation} — ${info.reason}`);
+}
+
+async function saveAnimationChoice(animation) {
+  if (window.Body3D) window.Body3D.setAnimation(animation);
+  try {
+    const res = await fetch('/api/body/animation', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ animation })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    bodyStatus(`Animação salva: ${animation}.`);
+  } catch (e) {
+    bodyStatus(`Erro: ${e.message}`);
+  }
+}
+
+function setupAnimationControls() {
+  const autoEl = document.getElementById('bodyAutoAnimation');
+  if (autoEl) {
+    try {
+      autoEl.checked = localStorage.getItem(AUTO_ANIMATION_KEY) !== 'off';
+    } catch {}
+    autoEl.addEventListener('change', () => {
+      try {
+        localStorage.setItem(AUTO_ANIMATION_KEY, autoEl.checked ? 'on' : 'off');
+      } catch {}
+      if (autoEl.checked) loadCurrentState();
+    });
+  }
+
+  const animEl = document.getElementById('bodyAnimation');
+  if (animEl) {
+    animEl.addEventListener('change', () => {
+      if (autoEl && autoEl.checked) {
+        autoEl.checked = false;
+        try {
+          localStorage.setItem(AUTO_ANIMATION_KEY, 'off');
+        } catch {}
+      }
+      saveAnimationChoice(animEl.value);
+    });
+  }
+
+  try {
+    setViewMode(localStorage.getItem(VIEW_MODE_KEY) === 'body' ? 'body' : 'face');
+  } catch {
+    setViewMode('face');
+  }
+}
+
 function bodyStatus(message) {
   const el = document.getElementById('bodyDialogStatus');
   if (el) el.textContent = message || '';
@@ -589,7 +684,11 @@ window.uploadBodyModel = async function () {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     bodyStatus(`Salvo: ${data.model.name} (${data.model.format.toUpperCase()}, ${formatBytes(data.model.size)}).`);
-    if (window.Body3D) window.Body3D.reload();
+    if (window.Body3D) {
+      window.Body3D.reload();
+      window.Body3D.setAnimation(animation);
+    }
+    window.setViewMode('body');
   } catch (e) {
     bodyStatus(`Erro: ${e.message}`);
   } finally {
@@ -633,6 +732,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Aplica o estilo de olhos salvo antes de carregar o humor
   applyFaceStyle(faceStyle);
+  setupAnimationControls();
 
   // Carga o estado emocional real guardado (contexto → front) sin esperar al primer chat
   loadCurrentState();

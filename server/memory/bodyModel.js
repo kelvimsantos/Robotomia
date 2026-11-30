@@ -2,9 +2,10 @@
 // 🧍 Corpo 3D: um único modelo ativo (STL/GLB/GLTF) guardado no Mongo.
 // Limite baixo por causa do free tier (~512 MB) e do limite de 16 MB por documento.
 import BodyModel from "./models/BodyModel.js";
+import { ANIMATIONS } from "../core/animationDirector.js";
 
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
-export const BODY_ANIMATIONS = ["normal", "feliz", "triste", "andando", "brincando"];
+export const BODY_ANIMATIONS = ANIMATIONS;
 
 const MIME = {
   stl: "model/stl",

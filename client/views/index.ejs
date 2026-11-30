@@ -18,14 +18,19 @@
 
   <h1><%= robotName %></h1>
 
-  <!--<div id="eyes" class="normal"></div>-->
-
-  <div id="eyes" class="neutral">
-    <div class="eye"></div>
-    <div class="eye"></div>
+  <div id="viewToggle" role="group" aria-label="Visualização do robô">
+    <button type="button" id="viewFaceBtn" class="active" onclick="setViewMode('face')">👁️ Rosto</button>
+    <button type="button" id="viewBodyBtn" onclick="setViewMode('body')">🧍 Corpo 3D</button>
   </div>
 
-  <div id="mouth" class="neutral" aria-hidden="true"></div>
+  <div id="faceView">
+    <div id="eyes" class="neutral">
+      <div class="eye"></div>
+      <div class="eye"></div>
+    </div>
+
+    <div id="mouth" class="neutral" aria-hidden="true"></div>
+  </div>
 
   <div id="status">
     <div>😊 Felicidade: <span id="happiness">0</span></div>
@@ -50,7 +55,7 @@
     <div id="searchResults" class="memList"></div>
   </details>
 
-  <section id="bodySection">
+  <section id="bodySection" hidden>
     <div id="bodyHeader">
       <strong>🧍 Corpo 3D</strong>
       <button type="button" onclick="openBodyDialog()" title="Enviar STL/GLB e escolher animação">⚙️ Configurar corpo</button>
@@ -99,6 +104,10 @@
           <option value="andando">Andando</option>
           <option value="brincando">Brincando</option>
         </select>
+      </label>
+      <label class="bodyCheck">
+        <input type="checkbox" id="bodyAutoAnimation" checked />
+        Seguir a IA automaticamente (pergunta + resposta + humor)
       </label>
       <div class="bodyActions">
         <button type="submit" id="bodySaveBtn">Salvar</button>

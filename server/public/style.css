@@ -511,3 +511,35 @@ button:hover {
 @media (max-width: 600px) {
   #bodyViewer { height: 260px; }
 }
+
+/* =========================
+   ALTERNÂNCIA ROSTO 2D ↔ CORPO 3D
+========================= */
+#viewToggle {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto 18px;
+}
+#viewToggle button {
+  margin-left: 0;
+}
+#viewToggle button.active {
+  background: #38bdf8;
+  color: #020617;
+  border-color: #38bdf8;
+  font-weight: 700;
+}
+#faceView[hidden],
+#bodySection[hidden] {
+  display: none;
+}
+.bodyCheck {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+}
+.bodyCheck input {
+  width: auto !important;
+  margin: 0;
+}

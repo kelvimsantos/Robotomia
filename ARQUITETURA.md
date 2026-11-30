@@ -48,7 +48,14 @@ Implementado:
   (STL/GLB/GLTF até 6 MB), salvo no Mongo; visualizador Three.js com animações
   procedurais **normal, feliz, triste, andando e brincando**. GLB/GLTF com clipes toca
   o **clipe 0 por padrão** e a animação escolhida fica salva no modelo
-  (`GET/POST/DELETE /api/body`, `GET /api/body/file`, `PUT /api/body/animation`).
+  (`GET/POST/DELETE /api/body`, `GET /api/body/file`, `PUT /api/body/animation`);
+- **animação dirigida pela IA**: o `/chat` pede um campo `animation` no JSON da IA
+  (normal/feliz/triste/andando/brincando) e valida contra o catálogo; se vier inválido
+  ou a IA estiver offline, `server/core/animationDirector.js` escolhe por intenção/
+  emoção da pergunta + humor + resposta. O front toca sozinho quando
+  **“Seguir a IA automaticamente”** está ligado; escolher manualmente desliga o modo;
+- **alternância rosto 2D ↔ corpo 3D**: toggle 👁️ Rosto / 🧍 Corpo 3D persistido no
+  `localStorage`; ao voltar para o 3D o viewer é redimensionado.
 
 Pendente (ordem sugerida):
 
@@ -62,7 +69,9 @@ Pendente (ordem sugerida):
    Também faltam sobrancelhas/rosto SVG e suporte a GLTF com arquivos externos
    (preferir GLB autocontido);
 4. **upload autenticado e maior**: hoje o `/api/body` não tem auth e limita a 6 MB.
-   Para modelos maiores, migrar o binário para GridFS.
+   Para modelos maiores, migrar o binário para GridFS;
+5. **calibrar a direção de animação**: a IA já escolhe o campo e o classificador é
+   fallback; ajustar vocabulário/limiares com o uso real (ironia, contexto e gírias).
 
 Como consultar a memória:
 

@@ -18,6 +18,7 @@ let controls;
 let clock;
 let current = null;
 let animationName = "normal";
+let requestedAnimation = null;
 let ready = false;
 
 function setHint(text) {
@@ -113,6 +114,7 @@ function playClip(index) {
 
 function play(name) {
   animationName = ORDER.includes(name) ? name : "normal";
+  requestedAnimation = animationName;
   if (!current) return;
 
   if (current.mixer && current.clips.length > 0) {
@@ -181,7 +183,7 @@ async function load() {
       return;
     }
 
-    animationName = ORDER.includes(meta.animation) ? meta.animation : "normal";
+    animationName = requestedAnimation || (ORDER.includes(meta.animation) ? meta.animation : "normal");
     const url = `/api/body/file?t=${Date.now()}`;
 
     if (meta.format === "stl") {
@@ -216,12 +218,16 @@ async function load() {
 }
 
 window.Body3D = {
-  reload: load,
+  reload: () => {
+    requestedAnimation = null;
+    return load();
+  },
   play,
   setAnimation: (name) => {
     animationName = name;
     play(name);
   },
+  resize,
   hasModel: () => Boolean(current)
 };
 
