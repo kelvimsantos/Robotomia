@@ -15,6 +15,7 @@ import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
 import { getPersonality } from "./core/personality.js";
 import { resolvePersona } from "./core/persona.js";
 import { chooseAnimation } from "./core/animationDirector.js";
+import { importSketchfabModel } from "./core/sketchfab.js";
 import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
 import { getRecentInteractions } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
@@ -287,6 +288,19 @@ const setupApp = async () => {
           animations: req.body?.animations
         });
         res.json({ success: true, model, animations: BODY_ANIMATIONS });
+      } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+      }
+    });
+
+    // 🌐 Importa um modelo do Sketchfab (somente download liberado pelo autor)
+    app.post("/api/body/sketchfab", async (req, res) => {
+      try {
+        const result = await importSketchfabModel({
+          input: req.body?.url || req.body?.uid,
+          animation: req.body?.animation
+        });
+        res.json({ success: true, ...result });
       } catch (error) {
         res.status(400).json({ success: false, error: error.message });
       }

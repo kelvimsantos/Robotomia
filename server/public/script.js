@@ -699,6 +699,49 @@ window.uploadBodyModel = async function () {
   }
 };
 
+window.importFromSketchfab = async function () {
+  const urlEl = document.getElementById('sketchfabUrl');
+  const animEl = document.getElementById('bodyAnimation');
+  const btn = document.getElementById('sketchfabBtn');
+  const input = urlEl ? urlEl.value.trim() : '';
+  if (!input) {
+    bodyStatus('Cole o link ou UID do Sketchfab.');
+    return;
+  }
+
+  const animation = animEl ? animEl.value : 'normal';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Baixando...';
+  }
+  bodyStatus('Baixando do Sketchfab (só modelos com download liberado)...');
+
+  try {
+    const res = await fetch('/api/body/sketchfab', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: input, animation })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+    const author = data.source && data.source.author ? ` — ${data.source.author}` : '';
+    bodyStatus(`Sketchfab: ${data.model.name} (${formatBytes(data.model.size)})${author}.`);
+    if (window.Body3D) {
+      window.Body3D.reload();
+      window.Body3D.setAnimation(animation);
+    }
+    window.setViewMode('body');
+  } catch (e) {
+    bodyStatus(`Erro: ${e.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Baixar do Sketchfab';
+    }
+  }
+};
+
 window.removeBodyModel = async function () {
   if (typeof window.confirm === 'function' && !window.confirm('Remover o corpo 3D salvo?')) return;
   bodyStatus('Removendo...');

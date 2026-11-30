@@ -49,6 +49,11 @@ Implementado:
   procedurais **normal, feliz, triste, andando e brincando**. GLB/GLTF com clipes toca
   o **clipe 0 por padrão** e a animação escolhida fica salva no modelo
   (`GET/POST/DELETE /api/body`, `GET /api/body/file`, `PUT /api/body/animation`);
+- **importar do Sketchfab**: a janela ⚙️ aceita link ou UID; o backend usa
+  `SKETCHFAB_API_TOKEN`, confirma `isDownloadable`, baixa **GLB** (ou GLTF) e salva
+  como modelo ativo. Só funciona para modelos cujo autor liberou o download —
+  respeite a licença/atribuição. O upload **do disco** continua disponível no mesmo
+  formulário (`POST /api/body/sketchfab`);
 - **animação dirigida pela IA**: o `/chat` pede um campo `animation` no JSON da IA
   (normal/feliz/triste/andando/brincando) e valida contra o catálogo; se vier inválido
   ou a IA estiver offline, `server/core/animationDirector.js` escolhe por intenção/
@@ -99,7 +104,15 @@ curl -X PUT "http://localhost:3000/api/body/animation" \
 curl -X DELETE "http://localhost:3000/api/body"
 ```
 
-O upload é feito pela janela ⚙️ do front (JSON com base64, limite 6 MB).
+O upload do disco é feito pela janela ⚙️ do front (JSON com base64, limite 6 MB).
+
+Importar do Sketchfab (precisa de `SKETCHFAB_API_TOKEN` no `.env`):
+
+```bash
+curl -X POST "http://localhost:3000/api/body/sketchfab" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://sketchfab.com/3d-models/...","animation":"normal"}'
+```
 
 ## 1. Objetivo
 

@@ -543,3 +543,25 @@ button:hover {
   width: auto !important;
   margin: 0;
 }
+
+/* =========================
+   IMPORTAÇÃO DO SKETCHFAB
+========================= */
+.bodyImport {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bodyImport legend {
+  padding: 0 6px;
+  color: #7dd3fc;
+  font-size: 0.85rem;
+}
+.bodyImport button {
+  margin-left: 0;
+  align-self: flex-start;
+}

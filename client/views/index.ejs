@@ -90,9 +90,16 @@
   <dialog id="bodyDialog">
     <form id="bodyForm" class="bodyForm" onsubmit="event.preventDefault(); uploadBodyModel();">
       <h2>🧍 Corpo 3D</h2>
-      <label>Modelo (.stl, .glb, .gltf — até 6 MB)
+      <label>Do disco (STL/GLB/GLTF — até 6 MB)
         <input type="file" id="bodyFile" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary,model/gltf+json" />
       </label>
+
+      <fieldset class="bodyImport">
+        <legend>🌐 Ou baixar do Sketchfab</legend>
+        <input id="sketchfabUrl" placeholder="https://sketchfab.com/3d-models/... ou UID" />
+        <button type="button" id="sketchfabBtn" onclick="importFromSketchfab()">Baixar do Sketchfab</button>
+        <p class="bodyNote">Só modelos com download liberado pelo autor. Requer SKETCHFAB_API_TOKEN no servidor.</p>
+      </fieldset>
       <label>Nome
         <input id="bodyName" maxlength="80" placeholder="meu-robô" />
       </label>
