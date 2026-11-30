@@ -21,11 +21,14 @@ const ContextMemorySchema = new mongoose.Schema(
     },
     date: { type: Date, default: Date.now },                   // data/hora real do contexto
     sourceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "InteractionMemory" }],
-    important: { type: Boolean, default: false }
+    important: { type: Boolean, default: false },
+    // 🧹 TTL: resumos comuns expiram; contextos importantes ficam sem o campo.
+    expiresAt: { type: Date }
   },
   { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } }
 );
 
 ContextMemorySchema.index({ tag: 1, date: -1 });
+ContextMemorySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.model("ContextMemory", ContextMemorySchema);

@@ -7,8 +7,9 @@ import { fileURLToPath } from "url";
 import {
   loadRecentInteractionsFromDb, loadInteractionsByDate, markAsImportant,
   loadImportantMemoriesFromDb, loadContextMemoriesByTags, listMemoryTypes,
-  seedMemoryTypes, saveRobotStateToDb, loadRobotStateFromDb
+  seedMemoryTypes, saveRobotStateToDb, loadRobotStateFromDb, loadDailyMemories
 } from "./memory/persistence.js";
+import { startDailySummaryWorker, summarizePendingDays } from "./memory/dailySummary.js";
 import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
 import { getPersonality } from "./core/personality.js";
 import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
@@ -200,6 +201,20 @@ const setupApp = async () => {
       res.json({ success: true, count: memories.length, tag: tag || null, memories });
     });
 
+    // 🗓️ Resumos diários consolidados (permanentes)
+    app.get("/api/daily-memories", async (req, res) => {
+      const limit = Math.min(Number(req.query.limit) || 7, 90);
+      const memories = await loadDailyMemories(limit);
+      res.json({ success: true, count: memories.length, memories });
+    });
+
+    // 🗓️ Consolidação manual (força o worker a rodar agora)
+    app.post("/api/memory/consolidate", async (req, res) => {
+      const days = Math.min(Number(req.body?.days) || 7, 60);
+      const result = await summarizePendingDays({ days });
+      res.json({ success: true, ...result });
+    });
+
     // Rota de saúde
     app.get("/health", (req, res) => {
       res.json({ 
@@ -242,6 +257,8 @@ const startServer = async () => {
       await mongoose.connect(MONGO_URI);
       console.log("🗄️  MongoDB conectado");
       await seedMemoryTypes(); // garante a tabela de TIPOS DE MEMÓRIA
+      // 🗓️ consolida dias pendentes no boot e segue em intervalo (catch-up)
+      startDailySummaryWorker();
     }
     
     await setupApp();

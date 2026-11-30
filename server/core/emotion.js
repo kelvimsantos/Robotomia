@@ -43,7 +43,7 @@ const CALIBRATION = {
 };
 
 // 🔍 Léxicos (portugués + español)
-const POSITIVE_STRONG = /amo|adoro|adorab|perfeit|maravillos|incr[ií]ble|fant[aá]stic|espetacular|excelente|geni(al|o)|espectacular|extraordinari|te (quiero|quero|adoro)|muy feliz|muito feliz|estoy feliz|estou feliz|e[stáa] feliz|soy feliz|sou feliz|enorme(mente)? fel|eres la mejor|[eé]s a melhor|la mejor|a melhor|esperanza/i;
+const POSITIVE_STRONG = /\bamo\b|\badoro\b|adorab|perfeit|maravillos|incr[ií]ble|fant[aá]stic|espetacular|excelente|geni(al|o)|espectacular|extraordinari|te (quiero|quero|adoro)|muy feliz|muito feliz|estoy feliz|estou feliz|e[stáa] feliz|soy feliz|sou feliz|enorme(mente)? fel|eres la mejor|[eé]s a melhor|la mejor|a melhor|esperanza/i;
 const POSITIVE_LIGHT = /obrigad|gracias|thank|gosto|legal|cool|fofa|bonit|inteligent|lind|me alegr|me encant|gusta|gust[oó]|me agrada|alegr[aí]|sonr[ieí]|risa|emoci[oó]n|animo|[aá]nimo|entusiasm|optimis|valoro|aprecio|quit[oó]|cari[nñ]o|abrazo|abraç|complice|c[oó]mplice|querid|especial|precioso|genial|crack|me [eé]ncanta|adorab/i;
 const NEGATIVE_STRONG = /odio|odeio|idiota|burr[ao]|lixo|porquer[ií]a|merda|foda|cara[llj]o|nojent|horribl|detest|in[úu]til|no te (soport|aguant)|me caes mal|me ca[íi]ste mal|vete|b[aá]sura|despreci|desprez/i;
 const NEGATIVE_LIGHT = /chata|chato|ruin|p[eé]sima|entediant|aburrid|fastidi[oó]|molest(?:o|a)|irrit|asco|fe[ao]|feo|tont|desagrad|malo|mal humor|de mal humor|no me gust|n[ãa]o me gust|no me interesa|n[ãa]o me interessa/i;

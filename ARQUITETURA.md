@@ -1,5 +1,28 @@
 # Arquitetura do Robotomia
 
+## 0. Estado atual da memória (plano gratuito)
+
+Objetivo: caber no Mongo free (~512 MB) sem perder história.
+
+Implementado:
+
+- retenção por TTL no campo `expiresAt`: conversas cruas 30 dias, contextos 90 dias
+  (`MEMORY_RETENTION_DAYS`, `MEMORY_CONTEXT_RETENTION_DAYS`);
+- momentos importantes e resumos diários não expiram;
+- worker de resumo diário catch-up e idempotente (`server/memory/dailySummary.js`),
+  disparado no boot e por intervalo — funciona mesmo com o Render free hibernando;
+- contextos gravados em lote e sem duplicar o texto completo (só guardam
+  `fullContext` quando são importantes);
+- rotas `GET /api/daily-memories` e `POST /api/memory/consolidate`.
+
+Pendente:
+
+- confiança/evidência para gostos e desgostos (não transformar uma emoção isolada
+  em preferência permanente);
+- stopwords de português no `topicAnalyzer`;
+- telemetria do corpo em coleção `events` com TTL curto, Event Bus e registro de
+  capacidades/permissões.
+
 ## 1. Objetivo
 
 Robotomia é uma plataforma para criar uma presença digital chamada LunaTech: um agente com memória persistente, estado interno, personalidade em evolução e capacidade de receber novas interfaces sem depender de um robô físico.

@@ -15,7 +15,7 @@ import { addInteraction, getRecentInteractions, seedWorkingMemoryFromDb } from "
 import {
   saveInteractionToDb, saveRobotStateToDb, loadRobotStateFromDb,
   loadRecentInteractionsFromDb, loadImportantMemoriesFromDb, markAsImportant,
-  loadInteractionsSince, searchInteractions, saveContextMemory
+  loadInteractionsSince, searchInteractions, saveContextMemoriesBatch
 } from "../memory/persistence.js";
 import { getPersonality, learnFromInteraction, maybeGenerateAspiration, applyExplicitPreference } from "../core/personality.js";
 import {
@@ -369,17 +369,17 @@ async function persistAfterChat(userInput, aiReply, aiEmotion, impactScore = 0, 
     // para o recall futuro descobrir a DATA e conferir o contexto completo salvo ali.
     if (saved) {
       const summary = `[${myName}] "${String(aiReply).substring(0, 140)}" (em resposta a "${String(userInput).substring(0, 100)}")`;
-      for (const tag of topics.slice(0, 3)) {
-        await saveContextMemory({
-          tag,
-          summary,
-          fullContext: { user: userInput, bot: aiReply, emotion: aiEmotion, topics },
-          mood,
-          date: new Date(),
-          sourceIds: [saved._id],
-          important: isImportant
-        });
-      }
+      const contextItems = topics.slice(0, 3).map((tag) => ({
+        tag,
+        summary,
+        fullContext: { user: userInput, bot: aiReply, emotion: aiEmotion, topics },
+        mood,
+        date: new Date(),
+        sourceIds: [saved._id],
+        important: isImportant
+      }));
+      // uma única escrita em lote (antes eram até 3 round-trips sequenciais)
+      await saveContextMemoriesBatch(contextItems);
     }
 
     const pers = getPersonality();

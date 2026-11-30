@@ -5,6 +5,12 @@ import RobotState from "./models/RobotStateModel.js";
 import ImportantMemory from "./models/ImportantMemory.js";
 import ContextMemory from "./models/ContextMemory.js";
 import MemoryType from "./models/MemoryType.js";
+import DailyMemory from "./models/DailyMemory.js";
+import {
+  interactionRetentionDays,
+  contextRetentionDays,
+  expiryForRetention
+} from "./retention.js";
 
 // ---------- INTERAÇÕES (momentos) ----------
 
@@ -17,7 +23,8 @@ export async function saveInteractionToDb({ user, bot, emotion, mood, topics = [
       emotion: emotion || "NEUTRAL",
       mood: mood || { happiness: 50, stress: 50, energy: 50 },
       topics,
-      important: false
+      important: false,
+      expiresAt: expiryForRetention(interactionRetentionDays())
     });
     console.log(`🗄️ Momento guardado no Mongo (#${doc._id})`);
     return doc;
@@ -60,7 +67,7 @@ export async function markInteractionImportant(id) {
   try {
     return await InteractionMemory.findByIdAndUpdate(
       id,
-      { $set: { important: true } },
+      { $set: { important: true }, $unset: { expiresAt: "" } },
       { new: true }
     );
   } catch (error) {
@@ -105,7 +112,7 @@ export async function markAsImportant(id, reason = "manual") {
   try {
     const source = await InteractionMemory.findByIdAndUpdate(
       id,
-      { $set: { important: true } },
+      { $set: { important: true }, $unset: { expiresAt: "" } },
       { new: true }
     ).lean();
     if (!source) return null;
@@ -214,23 +221,45 @@ export async function listMemoryTypes() {
 // ---------- MEMÓRIA DE CONTEXTO (resumo completo por tag, com data) ----------
 
 // 🧩 Salva o resumo do CONTEXTO completo de um assunto/tag com a data real.
+// `fullContext` só é guardado quando o contexto é importante: nos demais casos
+// ele duplicaria o texto da interação e inflaria o banco do plano gratuito.
 export async function saveContextMemory({ tag, summary, fullContext = {}, mood = null, date = new Date(), sourceIds = [], important = false }) {
   try {
     if (!tag || !summary) return null;
-    const doc = await ContextMemory.create({
-      tag: String(tag).toLowerCase().trim().slice(0, 60),
-      summary: String(summary).slice(0, 500),
-      fullContext,
-      mood: mood || { happiness: 50, stress: 50, energy: 50, emotion: "NEUTRAL" },
-      date: date || new Date(),
-      sourceIds: sourceIds || [],
-      important
-    });
+    const doc = await ContextMemory.create(buildContextDoc({ tag, summary, fullContext, mood, date, sourceIds, important }));
     console.log(`🧩 Contexto salvo [${tag}] · ${String(summary).substring(0, 50)}...`);
     return doc;
   } catch (error) {
     console.error("❌ Erro ao salvar contexto:", error.message);
     return null;
+  }
+}
+
+// 🧱 Normaliza um resumo de contexto (usado no save único e no lote).
+function buildContextDoc({ tag, summary, fullContext = {}, mood = null, date = new Date(), sourceIds = [], important = false }) {
+  return {
+    tag: String(tag).toLowerCase().trim().slice(0, 60),
+    summary: String(summary).slice(0, 500),
+    fullContext: important ? (fullContext || {}) : {},
+    mood: mood || { happiness: 50, stress: 50, energy: 50, emotion: "NEUTRAL" },
+    date: date || new Date(),
+    sourceIds: sourceIds || [],
+    important: !!important,
+    expiresAt: expiryForRetention(contextRetentionDays(), { permanent: !!important })
+  };
+}
+
+// 🧩 Salva vários resumos de contexto em UMA escrita (menos latência/round-trips).
+export async function saveContextMemoriesBatch(items = []) {
+  const docs = (Array.isArray(items) ? items : [])
+    .filter((i) => i && i.tag && i.summary)
+    .map(buildContextDoc);
+  if (docs.length === 0) return [];
+  try {
+    return await ContextMemory.insertMany(docs, { ordered: false });
+  } catch (error) {
+    console.error("❌ Erro ao salvar contextos em lote:", error.message);
+    return [];
   }
 }
 
@@ -278,6 +307,35 @@ export async function loadImportantMemoriesByTags(tags, limit = 4) {
       .lean();
   } catch (error) {
     console.error("❌ Erro ao buscar importantes por tag:", error.message);
+    return [];
+  }
+}
+// ---------- RESUMO DIÁRIO (consolidação) ----------
+
+// 🗓️ Grava o resumo de um dia de forma IDEMPOTENTE (um doc por data).
+// Retorna true apenas quando o dia ainda não existia (evita duplicar).
+export async function saveDailyMemoryIfAbsent(summary) {
+  try {
+    if (!summary || !summary.date) return false;
+    const res = await DailyMemory.updateOne(
+      { date: summary.date },
+      { $setOnInsert: summary },
+      { upsert: true }
+    );
+    return (res.upsertedCount || 0) > 0;
+  } catch (error) {
+    if (error.code === 11000) return false; // corrida: já existe
+    console.error("❌ Erro ao salvar resumo diário:", error.message);
+    return false;
+  }
+}
+
+// 📤 Resumos diários mais recentes (para dashboard/consulta).
+export async function loadDailyMemories(limit = 7) {
+  try {
+    return await DailyMemory.find().sort({ date: -1 }).limit(limit).lean();
+  } catch (error) {
+    console.error("❌ Erro ao carregar resumos diários:", error.message);
     return [];
   }
 }
