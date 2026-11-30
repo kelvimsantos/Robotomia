@@ -63,34 +63,32 @@ export function extractAllTopics(text, limit = 3) {
   return uniqueTopics.slice(0, limit);
 }
 
-// Nova função: detecta tipo de tópico
+// Nova função: detecta tipo de tópico (acentos não importam)
 export function detectTopicType(text) {
-  const lower = text.toLowerCase();
-  
-  if (lower.includes('tecnologia') || lower.includes('computador') || 
-      lower.includes('programação') || lower.includes('código')) {
-    return 'tecnologia';
+  const lower = String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (["tecnologia", "computador", "programacao", "codigo", "programar", "app", "celular", "software", "inteligencia artificial", "robotica"].some((k) => lower.includes(k))) {
+    return "tecnologia";
   }
-  
-  if (lower.includes('música') || lower.includes('cantar') || 
-      lower.includes('banda') || lower.includes('som')) {
-    return 'música';
+
+  if (["musica", "cantar", "cantor", "banda", "som", "playlist", "violao", "guitarra", "show"].some((k) => lower.includes(k))) {
+    return "música";
   }
-  
-  if (lower.includes('filme') || lower.includes('série') || 
-      lower.includes('cinema') || lower.includes('netflix')) {
-    return 'entretenimento';
+
+  if (["filme", "serie", "cinema", "netflix", "anime", "jogo", "game", "youtube", "streaming"].some((k) => lower.includes(k))) {
+    return "entretenimento";
   }
-  
-  if (lower.includes('comida') || lower.includes('restaurante') || 
-      lower.includes('fome') || lower.includes('comer')) {
-    return 'comida';
+
+  if (["comida", "restaurante", "fome", "comer", "receita", "cafe", "pizza", "doce", "cozinha"].some((k) => lower.includes(k))) {
+    return "comida";
   }
-  
-  if (lower.includes('emoção') || lower.includes('sentimento') || 
-      lower.includes('triste') || lower.includes('feliz')) {
-    return 'emoções';
+
+  if (["emocao", "emocoes", "sentimento", "triste", "feliz", "ansiedade", "medo", "amor", "saudade", "raiva"].some((k) => lower.includes(k))) {
+    return "emoções";
   }
-  
-  return 'geral';
+
+  return "geral";
 }

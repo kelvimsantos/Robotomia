@@ -102,9 +102,44 @@ export function bumpKnownTopic(topic, likenessDelta = 0) {
     found.likeness = Math.max(0, Math.min(100, Number(found.likeness || 50) + likenessDelta));
     found.interactions = Number(found.interactions || 0) + 1;
   } else {
-    found = { topic, likeness: Math.max(0, Math.min(100, 50 + likenessDelta)), interactions: 1 };
+    found = {
+      topic,
+      likeness: Math.max(0, Math.min(100, 50 + likenessDelta)),
+      interactions: 1,
+      messages: 0,
+      estimatedMinutes: 0,
+      lastSeen: null
+    };
     list.push(found);
   }
+  robotState.lastUpdated = new Date();
+  return { ...found };
+}
+
+const TOPIC_SESSION_GAP_MIN = 5;
+
+// ⏱️ Engajamento por assunto: conta mensagens e estima minutos dentro da MESMA sessão.
+// Gap curto (<5 min) conta como conversa contínua; gap longo NÃO vira "horas".
+export function trackTopicEngagement(topic, now = new Date()) {
+  const value = String(topic || "").trim().toLowerCase();
+  if (!value) return null;
+
+  const list = robotState.personality.knownTopics || (robotState.personality.knownTopics = []);
+  let found = list.find(t => t.topic === value);
+  if (!found) {
+    found = { topic: value, likeness: 50, interactions: 0, messages: 0, estimatedMinutes: 0, lastSeen: null };
+    list.push(found);
+  }
+
+  const nowMs = new Date(now).getTime();
+  const lastMs = found.lastSeen ? new Date(found.lastSeen).getTime() : null;
+  const gapMin = lastMs ? (nowMs - lastMs) / 60000 : 0;
+  if (gapMin > 0 && gapMin <= TOPIC_SESSION_GAP_MIN) {
+    found.estimatedMinutes = Math.round((Number(found.estimatedMinutes || 0) + gapMin) * 10) / 10;
+  }
+  found.messages = Number(found.messages || 0) + 1;
+  found.lastSeen = new Date(now);
+
   robotState.lastUpdated = new Date();
   return { ...found };
 }

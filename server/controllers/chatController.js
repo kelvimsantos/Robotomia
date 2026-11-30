@@ -21,8 +21,11 @@ import {
 import { getPersonality, learnFromInteraction, maybeGenerateAspiration, applyExplicitPreference } from "../core/personality.js";
 import {
   getAspirations, restoreRobotState, getKnownTopics, getExperience,
-  registerActivity, restoreExperience, getIdentity, setRobotName
+  registerActivity, restoreExperience, getIdentity, setRobotName,
+  trackTopicEngagement
 } from "../core/robotState.js";
+import { resolvePersona, personaPromptSection } from "../core/persona.js";
+import { buildSelfNarrative } from "../core/narrative.js";
 import { extractAllTopics } from "../core/topicAnalyzer.js";
 import { cleanTags, recallByTags } from "../core/recall.js";
 
@@ -94,6 +97,16 @@ export async function talkToLuna(userInput) {
     const dailyRecall = await loadRelevantDailyMemories(allTopics, 2);
     console.log(`🧠 Memória geral: ${dailyRecall.length} dia(s) relacionado(s)`);
 
+    // 🎭 modo de conversa pelo assunto + 📖 narrativa curta de si
+    const persona = resolvePersona({ text: userInput, topics: allTopics });
+    const recentDaily = await loadDailyMemories(3);
+    const narrative = buildSelfNarrative({
+      identity: getIdentity(),
+      personality: getPersonality(),
+      dailyMemories: recentDaily,
+      experience: getExperience()
+    });
+
     // 📜 Sección de memória para el prompt (con datas), solo si se pregunta
     const fmtDate = (d) => {
       try { return new Date(d).toISOString().slice(0, 16).replace('T', ' '); } catch { return '?'; }
@@ -123,7 +136,7 @@ ${dailyRecall.map(d => `- [${d.date}]${d.topics && d.topics.length ? ` assuntos:
     // 📜 Consulta EXPLÍCITA de memória (o usuário pediu para lembrar) — por datas
     let explicitMemorySection = '';
     if (wantsMemory) {
-      const recentDays = await loadDailyMemories(3);
+      const recentDays = recentDaily;
       explicitMemorySection = `
 MOMENTOS IMPORTANTES (com datas reais) — use só porque o usuário pediu memória:
 ${importantMemories.length > 0
@@ -164,7 +177,9 @@ QUEM VOCÊ É (sempre ativo — nunca se esqueça de quem é):
 - Você GOSTA de: ${getPersonality().likes.join(', ') || 'ainda está descobrindo'}
 - Você NÃO GOSTA de: ${getPersonality().dislikes.join(', ') || 'ainda está descobrindo'}
 - Suas ASPIRAÇÕES (vontades): ${getAspirations().join(', ') || 'aprender a ter vontades'}
-- Tópicos que te atraem: ${getKnownTopics().filter(t => t.likeness >= 55).map(t => `${t.topic} (${t.likeness})`).slice(0, 6).join(', ') || 'ainda estou me descobrindo'}
+- Tópicos que te atraem: ${getKnownTopics().filter(t => t.likeness >= 55).map(t => `${t.topic} (${t.likeness}${t.estimatedMinutes ? `, ~${Math.round(t.estimatedMinutes)}min` : ''})`).slice(0, 6).join(', ') || 'ainda estou me descobrindo'}
+- ${personaPromptSection(persona)}
+- Sua história (resumo curto, use só se ajudar): ${narrative}
 
 SEU ESTADO EMOCIONAL ANTES DESTA MENSAGEM:
 - Felicidade: ${before.happiness}/100 · Estresse: ${before.stress}/100 · Energia: ${before.energy}/100
@@ -241,9 +256,12 @@ REGRAS:
     ========================= */
     addInteraction(userInput, aiReply, aiEmotion);
 
-    // 🧠 aprende gostos/não-gostos + afinidade por tópico (base das relações)
+    // 🧠 aprende gostos/não-gostos + afinidade + engajamento por tópico
     // usa os tópicos já limpos (sem stopwords) para não aprender ruído
-    allTopics.forEach(t => learnFromInteraction(t, aiEmotion, 1));
+    allTopics.forEach(t => {
+      trackTopicEngagement(t);
+      learnFromInteraction(t, aiEmotion, 1);
+    });
 
     // 🎯 novas aspirações a partir dos tópicos mais amados (vontade de explorar)
     maybeGenerateAspiration();
@@ -267,6 +285,11 @@ REGRAS:
         .slice()
         .sort((a, b) => (b.interactions || 0) - (a.interactions || 0))
         .slice(0, 6),
+      persona: { id: persona.id, label: persona.label },
+      personality: {
+        likes: getPersonality().likes,
+        dislikes: getPersonality().dislikes
+      },
       identity: getIdentity(),
       recall: recall.found ? recall.items : [],
       calibration: {

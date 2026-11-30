@@ -27,26 +27,34 @@ Implementado:
   cada resposta e ao carregar a página (assuntos conhecidos no boot);
 - **olhos trocáveis no front**: botão 🎨 alterna entre clássico, anime, pixel, visor
   e sono; a escolha fica no `localStorage` e o estilo convive com a reação de humor
-  (cor/escala vêm do humor, o formato vem do estilo).
+  (cor/escala vêm do humor, o formato vem do estilo);
+- **modo de conversa por assunto**: `server/core/persona.js` escolhe o tom pela
+  categoria dominante (tecnologia, música, entretenimento, comida, emoções) e cai em
+  "geral" quando não há sinal; entra no prompt como uma linha de tom, sem trocar a
+  identidade;
+- **engajamento por assunto**: cada tópico guarda `messages`, `lastSeen` e
+  `estimatedMinutes`; só gaps de até 5 min contam como conversa contínua (gap longo
+  não vira "horas"), e o prompt mostra `~Xmin` quando existe;
+- **narrativa de si**: `server/core/narrative.js` monta um resumo curto e determinístico
+  (nome, horas vividas, assuntos que voltam, gostos e últimos dias) para o prompt;
+- **assuntos sem acento**: `detectTopicType` normaliza acentos, então "musica" e
+  "música" caem na mesma categoria;
+- **front de memória**: painel 🧠 com gostos/desgostos, memória geral (data + assuntos +
+  frase) e busca agrupada em `/api/memory/search`; a boca também reage ao humor
+  (feliz, estressada, cansada, neutra);
+- **backfill de TTL**: `npm run backfill:retention` (ou `-- --dry-run`) preenche
+  `expiresAt` em documentos antigos a partir do `createdAt`, sem tocar nos importantes.
 
 Pendente (ordem sugerida):
 
-1. **persona/modo por assunto**: um tom por categoria (tecnologia, música, comida…)
-   injetado no prompt, com fallback "geral" — usando o `detectTopicType` que já existe;
-2. **tempo/engajamento por assunto**: `{ messages, lastSeen, estimatedMinutes }` com
-   clamp por sessão (gap curto conta; gap longo não), chamado de estimativa;
-3. **memória semântica**: embeddings para recall por paráfrase/sinônimo e
+1. **memória semântica**: embeddings para recall por paráfrase/sinônimo e
    reconciliação de memórias contraditórias (a busca atual é por assunto/data/texto);
-4. **narrativa de si**: autobiografia curta resumida (não só o dia) usada no prompt;
-5. **backfill opcional de TTL** para documentos antigos (sem `expiresAt`);
-6. telemetria do corpo em coleção `events` com TTL curto, Event Bus e registro de
+2. **telemetria do corpo** em coleção `events` com TTL curto, Event Bus e registro de
    capacidades/permissões;
-7. **front**: exibir gostos/desgostos, histórico de busca (`/api/memory/search`) e a
-   memória geral com data; hoje o painel cobre humor + assuntos da conversa;
-8. **rosto/expressões**: evoluir dos olhos para boca e sobrancelhas (SVG) e só depois
-   para **3D**. Observação: STL é só geometria, sem bones/morph targets — para animar
-   rosto/corpo o caminho é GLB com esqueleto + Three.js; STL teria que ser convertido
-   e rigado antes.
+3. **rosto/expressões**: evoluir dos olhos + boca para sobrancelhas/rosto SVG e só
+   depois para **3D**. Observação: STL é só geometria, sem bones/morph targets — para
+   animar rosto/corpo o caminho é GLB com esqueleto + Three.js; STL teria que ser
+   convertido e rigado antes.
 
 Como consultar a memória:
 
@@ -55,6 +63,13 @@ curl "http://localhost:3000/api/daily-memories?topic=musica"
 curl "http://localhost:3000/api/daily-memories?from=2026-01-01&to=2026-01-31"
 curl "http://localhost:3000/api/memory/search?topic=projetos&date=2026-01-02"
 curl "http://localhost:3000/api/memory/search?q=aniversario"
+```
+
+Manutenção de retenção (documentos antigos sem `expiresAt`):
+
+```bash
+npm run backfill:retention -- --dry-run   # só conta
+npm run backfill:retention                # aplica o TTL
 ```
 
 ## 1. Objetivo

@@ -13,18 +13,34 @@
   <!--<div id="eyes" class="normal"></div>-->
 
   <div id="eyes" class="neutral">
-  <div class="eye"></div>
-  <div class="eye"></div>
-</div>
+    <div class="eye"></div>
+    <div class="eye"></div>
+  </div>
+
+  <div id="mouth" class="neutral" aria-hidden="true"></div>
 
   <div id="status">
     <div>😊 Felicidade: <span id="happiness">0</span></div>
     <div>⚡ Energia: <span id="energy">0</span></div>
     <div>😣 Estresse: <span id="stress">0</span></div>
     <div>🎭 Humor: <span id="emotionLabel">—</span></div>
+    <div>🧩 Modo: <span id="personaLabel">—</span></div>
   </div>
 
   <div id="topicsLine" aria-live="polite">🏷️ Assuntos: <span id="topics">—</span></div>
+
+  <details id="memoryPanel">
+    <summary>🧠 Memória e preferências</summary>
+    <div class="memRow"><strong>❤️ Gosta:</strong> <span id="likes" class="chipList">—</span></div>
+    <div class="memRow"><strong>💔 Não gosta:</strong> <span id="dislikes" class="chipList">—</span></div>
+    <div class="memRow"><strong>🗓️ Memória geral:</strong></div>
+    <div id="dailyMemories" class="memList">—</div>
+    <div class="memSearch">
+      <input id="memQuery" placeholder="Buscar assunto, data (AAAA-MM-DD) ou texto..." />
+      <button onclick="searchMemories()">Buscar</button>
+    </div>
+    <div id="searchResults" class="memList"></div>
+  </details>
 
   <div id="profileBar">
     <span id="identityName">…</span>

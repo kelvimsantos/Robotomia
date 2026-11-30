@@ -13,6 +13,7 @@ import {
 import { startDailySummaryWorker, summarizePendingDays } from "./memory/dailySummary.js";
 import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
 import { getPersonality } from "./core/personality.js";
+import { resolvePersona } from "./core/persona.js";
 import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
 import { getRecentInteractions } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
@@ -103,10 +104,14 @@ const setupApp = async () => {
     app.get("/api/current-state", (req, res) => {
       const mood = regulateByElapsedTime(); // aplica el paso del tiempo al leer
       const pers = getPersonality();
+      const persona = resolvePersona({
+        topics: getKnownTopics().slice(0, 3).map((t) => t.topic)
+      });
       res.json({
         success: true,
         identity: getIdentity(),
         mood, // happiness, stress, energy, emotion
+        persona: { id: persona.id, label: persona.label },
         personality: {
           ...pers,
           aspirations: getAspirations(),

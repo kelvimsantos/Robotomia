@@ -50,6 +50,11 @@ window.send = async function() {
     // Atualiza status emocional + assuntos da mensagem (substitui, não acumula)
     renderMood(data.mood);
     if (Array.isArray(data.topics)) renderTopics(data.topics);
+    renderPersona(data.persona);
+    if (data.personality) {
+      renderChipList('likes', data.personality.likes);
+      renderChipList('dislikes', data.personality.dislikes);
+    }
     
   } catch (err) {
     console.error('❌ ERRO:', err);
@@ -73,8 +78,13 @@ async function loadCurrentState() {
       console.log('📊 Estado del servidor:', mood);
     }
 
-    // Assuntos que ela já conhece (para o painel não ficar vazio ao abrir)
-    const known = data.personality && data.personality.knownTopics;
+    renderPersona(data.persona);
+
+    // Preferências e assuntos que ela já conhece (para o painel não ficar vazio ao abrir)
+    const pers = data.personality || {};
+    renderChipList('likes', pers.likes);
+    renderChipList('dislikes', pers.dislikes);
+    const known = pers.knownTopics;
     if (Array.isArray(known)) {
       const top = known
         .slice()
@@ -187,6 +197,121 @@ function renderTopics(topics) {
   if (seen.size === 0) el.textContent = '—';
 }
 
+function renderPersona(persona) {
+  const el = document.getElementById('personaLabel');
+  if (el) el.textContent = persona && persona.label ? persona.label : '—';
+}
+
+function renderChipList(id, values) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const list = Array.isArray(values) ? values : [];
+  const seen = new Set();
+  el.textContent = '';
+
+  for (const raw of list) {
+    const value = String(raw || '').trim();
+    const key = value.toLowerCase();
+    if (!value || seen.has(key)) continue;
+    seen.add(key);
+    const chip = document.createElement('span');
+    chip.className = 'topic-chip';
+    chip.textContent = value;
+    el.appendChild(chip);
+  }
+  if (seen.size === 0) el.textContent = '—';
+}
+
+function formatWhen(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function memoryItem(meta, text) {
+  const item = document.createElement('div');
+  item.className = 'memItem';
+  const metaEl = document.createElement('span');
+  metaEl.className = 'memMeta';
+  metaEl.textContent = meta;
+  item.appendChild(metaEl);
+  item.appendChild(document.createTextNode(text || ''));
+  return item;
+}
+
+function renderDailyMemories(days) {
+  const el = document.getElementById('dailyMemories');
+  if (!el) return;
+  const list = Array.isArray(days) ? days : [];
+  el.textContent = '';
+  if (list.length === 0) {
+    el.textContent = '—';
+    return;
+  }
+  for (const day of list) {
+    const topics = Array.isArray(day.topics) && day.topics.length ? ` · ${day.topics.join(', ')}` : '';
+    el.appendChild(memoryItem(day.date || '', `${day.summary || 'dia de conversas'}${topics}`));
+  }
+}
+
+async function loadMemoryPanel() {
+  try {
+    const res = await fetch('/api/daily-memories?limit=5');
+    if (!res.ok) return;
+    const data = await res.json();
+    renderDailyMemories(data.memories);
+  } catch (e) {
+    console.warn('⚠️ Memória geral indisponível:', e.message);
+  }
+}
+
+window.searchMemories = async function () {
+  const input = document.getElementById('memQuery');
+  const results = document.getElementById('searchResults');
+  if (!input || !results) return;
+
+  const q = input.value.trim();
+  if (!q) {
+    results.textContent = 'Digite algo para buscar.';
+    return;
+  }
+
+  const params = new URLSearchParams({ q, limit: '5' });
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q)) params.set('date', q);
+
+  results.textContent = 'Buscando...';
+  try {
+    const res = await fetch(`/api/memory/search?${params.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    results.textContent = '';
+
+    const counts = data.counts || {};
+    const total = (counts.interactions || 0) + (counts.contexts || 0) + (counts.important || 0) + (counts.daily || 0);
+    if (total === 0) {
+      results.textContent = 'Nada encontrado.';
+      return;
+    }
+
+    for (const day of data.daily || []) {
+      const topics = Array.isArray(day.topics) && day.topics.length ? ` · ${day.topics.join(', ')}` : '';
+      results.appendChild(memoryItem(day.date || '', `${day.summary || ''}${topics}`));
+    }
+    for (const mem of data.important || []) {
+      results.appendChild(memoryItem(`⭐ ${formatWhen(mem.createdAt)}`, `${mem.user || ''} → ${mem.bot || ''}`));
+    }
+    for (const mem of data.contexts || []) {
+      results.appendChild(memoryItem(formatWhen(mem.date), `[${mem.tag || 'contexto'}] ${mem.summary || ''}`));
+    }
+    for (const mem of data.interactions || []) {
+      results.appendChild(memoryItem(formatWhen(mem.createdAt), `${mem.user || ''} → ${mem.bot || ''}`));
+    }
+  } catch (e) {
+    results.textContent = `Erro na busca: ${e.message}`;
+  }
+};
+
 // ============ ESTILOS DE OLHOS (trocáveis) ============
 const FACE_STYLES = [
   { id: 'classic', label: 'Clássico' },
@@ -244,6 +369,12 @@ function updateEyes(mood) {
 
   eyes.classList.remove(...MOOD_CLASSES);
   eyes.classList.add(moodClass);
+
+  const mouth = document.getElementById('mouth');
+  if (mouth) {
+    mouth.classList.remove(...MOOD_CLASSES);
+    mouth.classList.add(moodClass);
+  }
 }
 
 // ============ BOTÃO DE SALVAR ============
@@ -368,6 +499,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Carga o estado emocional real guardado (contexto → front) sin esperar al primer chat
   loadCurrentState();
+  loadMemoryPanel();
   
   // Adiciona estilos CSS dinâmicos
   const style = document.createElement('style');
@@ -390,13 +522,16 @@ document.addEventListener('DOMContentLoaded', () => {
   if (input) input.focus();
 });
 
-// ============ ENTER PARA ENVIAR ============
+// ============ ENTER PARA ENVIAR / BUSCAR ============
 document.addEventListener('keypress', (e) => {
-  if (e.key === 'Enter') {
-    const input = document.getElementById('input');
-    if (input && document.activeElement === input) {
-      send();
-    }
+  if (e.key !== 'Enter') return;
+  const chatInput = document.getElementById('input');
+  const memInput = document.getElementById('memQuery');
+  if (chatInput && document.activeElement === chatInput) {
+    send();
+  } else if (memInput && document.activeElement === memInput) {
+    e.preventDefault();
+    searchMemories();
   }
 });
 // ============ TTS: OUVIR A RESPOSTA EM VOZ ALTA ============

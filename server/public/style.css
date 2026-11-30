@@ -307,3 +307,104 @@ button:hover {
   padding: 3px 10px;
   font-size: 0.85rem;
 }
+
+/* =========================
+   BOCA (reage ao humor)
+========================= */
+#mouth {
+  width: 46px;
+  height: 10px;
+  margin: -8px auto 22px;
+  border-bottom: 4px solid #38bdf8;
+  border-radius: 0 0 50% 50%;
+  transition: all 0.3s ease;
+}
+#mouth.happy {
+  width: 54px;
+  height: 20px;
+  border-bottom-color: #4ade80;
+}
+#mouth.stressed {
+  width: 40px;
+  height: 10px;
+  border-bottom: none;
+  border-top: 4px solid #f87171;
+  border-radius: 50% 50% 0 0;
+}
+#mouth.tired {
+  width: 34px;
+  height: 6px;
+  border-bottom: 3px solid #38bdf8;
+  opacity: 0.6;
+}
+#mouth.neutral {
+  width: 44px;
+  height: 6px;
+  border-bottom: 3px solid #38bdf8;
+  border-radius: 0 0 40% 40%;
+}
+
+#status #personaLabel {
+  color: #c4b5fd;
+  font-weight: 600;
+}
+
+/* =========================
+   PAINEL DE MEMÓRIA
+========================= */
+#memoryPanel {
+  max-width: 760px;
+  margin: 0 auto 24px;
+  text-align: left;
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+#memoryPanel summary {
+  cursor: pointer;
+  color: #7dd3fc;
+  font-weight: 600;
+}
+.memRow {
+  margin-top: 10px;
+  color: #cbd5e1;
+}
+.chipList {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  vertical-align: middle;
+}
+.memList {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.memItem {
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  color: #e5e7eb;
+}
+.memMeta {
+  color: #7dd3fc;
+  font-weight: 600;
+  margin-right: 6px;
+}
+.memSearch {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.memSearch button {
+  margin-left: 0;
+}
+#memQuery {
+  flex: 1;
+  width: auto;
+  max-width: none;
+}
