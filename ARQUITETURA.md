@@ -43,7 +43,12 @@ Implementado:
   frase) e busca agrupada em `/api/memory/search`; a boca também reage ao humor
   (feliz, estressada, cansada, neutra);
 - **backfill de TTL**: `npm run backfill:retention` (ou `-- --dry-run`) preenche
-  `expiresAt` em documentos antigos a partir do `createdAt`, sem tocar nos importantes.
+  `expiresAt` em documentos antigos a partir do `createdAt`, sem tocar nos importantes;
+- **corpo 3D configurável**: janela ⚙️ para enviar/substituir um modelo ativo
+  (STL/GLB/GLTF até 6 MB), salvo no Mongo; visualizador Three.js com animações
+  procedurais **normal, feliz, triste, andando e brincando**. GLB/GLTF com clipes toca
+  o **clipe 0 por padrão** e a animação escolhida fica salva no modelo
+  (`GET/POST/DELETE /api/body`, `GET /api/body/file`, `PUT /api/body/animation`).
 
 Pendente (ordem sugerida):
 
@@ -51,10 +56,13 @@ Pendente (ordem sugerida):
    reconciliação de memórias contraditórias (a busca atual é por assunto/data/texto);
 2. **telemetria do corpo** em coleção `events` com TTL curto, Event Bus e registro de
    capacidades/permissões;
-3. **rosto/expressões**: evoluir dos olhos + boca para sobrancelhas/rosto SVG e só
-   depois para **3D**. Observação: STL é só geometria, sem bones/morph targets — para
-   animar rosto/corpo o caminho é GLB com esqueleto + Three.js; STL teria que ser
-   convertido e rigado antes.
+3. **rigging 3D real**: as animações atuais do STL são procedurais (corpo inteiro).
+   Para andar/brincar com articulações, o caminho é GLB com esqueleto + clipes
+   (morph targets/bones) e Three.js; STL teria que ser convertido e rigado antes.
+   Também faltam sobrancelhas/rosto SVG e suporte a GLTF com arquivos externos
+   (preferir GLB autocontido);
+4. **upload autenticado e maior**: hoje o `/api/body` não tem auth e limita a 6 MB.
+   Para modelos maiores, migrar o binário para GridFS.
 
 Como consultar a memória:
 
@@ -71,6 +79,18 @@ Manutenção de retenção (documentos antigos sem `expiresAt`):
 npm run backfill:retention -- --dry-run   # só conta
 npm run backfill:retention                # aplica o TTL
 ```
+
+Corpo 3D (modelo ativo e animação):
+
+```bash
+curl "http://localhost:3000/api/body"                 # metadados + animações
+curl "http://localhost:3000/api/body/file"            # binário STL/GLB
+curl -X PUT "http://localhost:3000/api/body/animation" \
+  -H "Content-Type: application/json" -d '{"animation":"andando"}'
+curl -X DELETE "http://localhost:3000/api/body"
+```
+
+O upload é feito pela janela ⚙️ do front (JSON com base64, limite 6 MB).
 
 ## 1. Objetivo
 

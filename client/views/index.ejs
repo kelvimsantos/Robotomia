@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <title><%= robotName %></title>
   <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
  
 </head>
 <body>
@@ -42,10 +50,20 @@
     <div id="searchResults" class="memList"></div>
   </details>
 
+  <section id="bodySection">
+    <div id="bodyHeader">
+      <strong>🧍 Corpo 3D</strong>
+      <button type="button" onclick="openBodyDialog()" title="Enviar STL/GLB e escolher animação">⚙️ Configurar corpo</button>
+    </div>
+    <div id="bodyViewer"></div>
+    <div id="bodyHint">Nenhum corpo 3D salvo. Abra ⚙️ Configurar corpo para enviar um STL ou GLB.</div>
+  </section>
+
   <div id="profileBar">
     <span id="identityName">…</span>
     <button id="renameBtn" onclick="renameRobot()" title="Escolher o nome do robô">✏️ Escolher nome</button>
     <button id="faceBtn" onclick="cycleFace()" title="Trocar o estilo dos olhos">🎨 Olhos: Clássico</button>
+    <button id="bodyBtn" onclick="openBodyDialog()" title="Configurar corpo 3D">🧍 Corpo 3D</button>
   </div>
 
   <div id="inputRow">
@@ -64,6 +82,35 @@
     </label>
   </div>
 
+  <dialog id="bodyDialog">
+    <form id="bodyForm" class="bodyForm" onsubmit="event.preventDefault(); uploadBodyModel();">
+      <h2>🧍 Corpo 3D</h2>
+      <label>Modelo (.stl, .glb, .gltf — até 6 MB)
+        <input type="file" id="bodyFile" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary,model/gltf+json" />
+      </label>
+      <label>Nome
+        <input id="bodyName" maxlength="80" placeholder="meu-robô" />
+      </label>
+      <label>Animação
+        <select id="bodyAnimation">
+          <option value="normal">Normal (idle)</option>
+          <option value="feliz">Feliz</option>
+          <option value="triste">Triste</option>
+          <option value="andando">Andando</option>
+          <option value="brincando">Brincando</option>
+        </select>
+      </label>
+      <div class="bodyActions">
+        <button type="submit" id="bodySaveBtn">Salvar</button>
+        <button type="button" onclick="removeBodyModel()">Remover</button>
+        <button type="button" onclick="closeBodyDialog()">Fechar</button>
+      </div>
+      <p id="bodyDialogStatus" class="bodyStatus" aria-live="polite"></p>
+      <p class="bodyNote">STL não traz animação: normal/feliz/triste/andando/brincando são procedurais. GLB/GLTF com clipes toca o clipe 0 por padrão.</p>
+    </form>
+  </dialog>
+
   <script src="/script.js"></script>
+  <script type="module" src="/body3d.js"></script>
 </body>
 </html>

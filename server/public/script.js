@@ -477,6 +477,143 @@ function addSaveButton() {
   }
 }
 
+// ============ CORPO 3D: CONFIG ============
+function bodyStatus(message) {
+  const el = document.getElementById('bodyDialogStatus');
+  if (el) el.textContent = message || '';
+}
+
+function formatBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / 1024 / 1024).toFixed(2)} MB`;
+}
+
+async function loadBodySettings() {
+  try {
+    const res = await fetch('/api/body');
+    const data = await res.json();
+    const model = data.model;
+    const nameEl = document.getElementById('bodyName');
+    const animEl = document.getElementById('bodyAnimation');
+    if (model) {
+      if (nameEl) nameEl.value = model.name || '';
+      if (animEl) animEl.value = model.animation || 'normal';
+      bodyStatus(`Modelo atual: ${model.name} (${model.format.toUpperCase()}, ${formatBytes(model.size)})`);
+    } else {
+      bodyStatus('Nenhum modelo salvo ainda.');
+    }
+  } catch (e) {
+    bodyStatus('Não consegui ler a configuração do corpo.');
+  }
+}
+
+window.openBodyDialog = function () {
+  const dialog = document.getElementById('bodyDialog');
+  if (!dialog) return;
+  loadBodySettings();
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+};
+
+window.closeBodyDialog = function () {
+  const dialog = document.getElementById('bodyDialog');
+  if (!dialog) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+};
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Falha ao ler o arquivo'));
+    reader.readAsDataURL(file);
+  });
+}
+
+window.uploadBodyModel = async function () {
+  const fileEl = document.getElementById('bodyFile');
+  const nameEl = document.getElementById('bodyName');
+  const animEl = document.getElementById('bodyAnimation');
+  const saveBtn = document.getElementById('bodySaveBtn');
+  const file = fileEl && fileEl.files && fileEl.files[0];
+  const animation = animEl ? animEl.value : 'normal';
+
+  if (!file) {
+    bodyStatus('Trocando animação...');
+    try {
+      const res = await fetch('/api/body/animation', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ animation })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      bodyStatus('Animação salva.');
+      if (window.Body3D) window.Body3D.setAnimation(animation);
+    } catch (e) {
+      bodyStatus(`Erro: ${e.message}`);
+    }
+    return;
+  }
+
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (!['stl', 'glb', 'gltf'].includes(ext)) {
+    bodyStatus('Formato inválido. Use .stl, .glb ou .gltf.');
+    return;
+  }
+  if (file.size > 6 * 1024 * 1024) {
+    bodyStatus('Arquivo maior que 6 MB.');
+    return;
+  }
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Enviando...';
+  }
+  bodyStatus(`Enviando ${file.name} (${formatBytes(file.size)})...`);
+  try {
+    const dataUrl = await fileToBase64(file);
+    const res = await fetch('/api/body', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: (nameEl && nameEl.value.trim()) || file.name.replace(/\.[^.]+$/, ''),
+        format: ext,
+        dataBase64: dataUrl,
+        animation
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    bodyStatus(`Salvo: ${data.model.name} (${data.model.format.toUpperCase()}, ${formatBytes(data.model.size)}).`);
+    if (window.Body3D) window.Body3D.reload();
+  } catch (e) {
+    bodyStatus(`Erro: ${e.message}`);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Salvar';
+    }
+  }
+};
+
+window.removeBodyModel = async function () {
+  if (typeof window.confirm === 'function' && !window.confirm('Remover o corpo 3D salvo?')) return;
+  bodyStatus('Removendo...');
+  try {
+    const res = await fetch('/api/body', { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    bodyStatus('Modelo removido.');
+    if (window.Body3D) window.Body3D.reload();
+  } catch (e) {
+    bodyStatus(`Erro: ${e.message}`);
+  }
+};
+
 // ============ INICIALIZAÇÃO ============
 document.addEventListener('DOMContentLoaded', () => {
   console.log('📄 DOM carregado - LunaTech pronta');

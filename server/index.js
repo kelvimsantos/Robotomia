@@ -17,6 +17,10 @@ import { resolvePersona } from "./core/persona.js";
 import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
 import { getRecentInteractions } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
+import {
+  parseBodyUpload, saveBodyModel, getBodyMeta, getBodyFile,
+  deleteBodyModel, setBodyAnimation, bodyMime, BODY_ANIMATIONS
+} from "./memory/bodyModel.js";
 
 dotenv.config();
 
@@ -244,6 +248,65 @@ const setupApp = async () => {
         },
         ...result
       });
+    });
+
+    // 🧍 Corpo 3D: metadados do modelo ativo + animações disponíveis
+    app.get("/api/body", async (req, res) => {
+      try {
+        const model = await getBodyMeta();
+        res.json({ success: true, model, animations: BODY_ANIMATIONS });
+      } catch (error) {
+        res.json({ success: false, model: null, animations: BODY_ANIMATIONS, error: error.message });
+      }
+    });
+
+    // 🧍 Arquivo binário do modelo (STL/GLB/GLTF)
+    app.get("/api/body/file", async (req, res) => {
+      try {
+        const file = await getBodyFile();
+        if (!file) return res.status(404).json({ success: false, error: "Nenhum modelo salvo" });
+        res.set("Content-Type", bodyMime(file.format));
+        res.set("Cache-Control", "no-store");
+        res.send(file.data);
+      } catch (error) {
+        res.status(503).json({ success: false, error: error.message });
+      }
+    });
+
+    // 🧍 Salva/substitui o modelo ativo (JSON com base64; limite 6 MB)
+    app.post("/api/body", async (req, res) => {
+      try {
+        const parsed = parseBodyUpload(req.body || {});
+        const model = await saveBodyModel({
+          ...parsed,
+          animation: req.body?.animation,
+          animations: req.body?.animations
+        });
+        res.json({ success: true, model, animations: BODY_ANIMATIONS });
+      } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+      }
+    });
+
+    // 🧍 Troca só a animação preferida (sem reenviar o arquivo)
+    app.put("/api/body/animation", async (req, res) => {
+      try {
+        const model = await setBodyAnimation(req.body?.animation);
+        if (!model) return res.status(404).json({ success: false, error: "Nenhum modelo salvo" });
+        res.json({ success: true, model, animations: BODY_ANIMATIONS });
+      } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+      }
+    });
+
+    // 🧍 Remove o modelo ativo
+    app.delete("/api/body", async (req, res) => {
+      try {
+        await deleteBodyModel();
+        res.json({ success: true });
+      } catch (error) {
+        res.status(503).json({ success: false, error: error.message });
+      }
     });
 
     // 🗓️ Consolidação manual (força o worker a rodar agora)
