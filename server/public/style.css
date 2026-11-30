@@ -30,45 +30,80 @@ h1 {
   background: #020617;
   border: 2px solid #38bdf8;
   transition: all 0.3s ease;
+  --eye-color: #38bdf8;
 }
 
 .eye {
   width: 26px;
   height: 26px;
-  background: #38bdf8;
+  background: var(--eye-color);
   border-radius: 50%;
   animation: blink 5s infinite;
   transition: all 0.3s ease;
 }
 
-/* Piscar */
+/* Piscar (funciona com qualquer formato) */
 @keyframes blink {
-  0%, 92%, 100% { height: 26px; }
-  95% { height: 6px; }
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
 }
 
 /* =========================
-   ESTADOS EMOCIONAIS
+   ESTADOS EMOCIONAIS (cor/escala; o formato vem do estilo)
 ========================= */
-#eyes.happy .eye {
-  transform: scale(1.2);
-  background: #4ade80;
+#eyes.happy { --eye-color: #4ade80; }
+#eyes.happy .eye { scale: 1.2; }
+
+#eyes.stressed { --eye-color: #f87171; }
+#eyes.stressed .eye { rotate: 12deg; animation-duration: 2s; }
+
+#eyes.tired { --eye-color: #38bdf8; }
+#eyes.tired .eye { opacity: 0.4; scale: 1 0.8; animation-duration: 8s; }
+
+#eyes.neutral { --eye-color: #38bdf8; }
+
+/* =========================
+   ESTILOS DE OLHOS (trocáveis no botão)
+========================= */
+#eyes.style-anime .eye {
+  width: 34px;
+  height: 38px;
+  border-radius: 50% 50% 46% 46%;
+  position: relative;
+  overflow: hidden;
+  animation: blink 6s infinite;
+}
+#eyes.style-anime .eye::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border-radius: 50%;
+  opacity: 0.85;
 }
 
-#eyes.stressed .eye {
-  transform: skewX(12deg);
-  background: #f87171;
-  animation-duration: 2s;
+#eyes.style-pixel .eye {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  animation: blink 3s steps(1, end) infinite;
 }
 
-#eyes.tired .eye {
-  opacity: 0.4;
-  transform: scaleY(0.8);
-  animation-duration: 8s;
+#eyes.style-visor .eye {
+  width: 52px;
+  height: 10px;
+  border-radius: 999px;
+  animation: blink 4s infinite;
 }
 
-#eyes.neutral .eye {
-  background: #38bdf8;
+#eyes.style-sleepy .eye {
+  width: 34px;
+  height: 12px;
+  border-radius: 0 0 999px 999px;
+  animation: none;
 }
 
 /* =========================

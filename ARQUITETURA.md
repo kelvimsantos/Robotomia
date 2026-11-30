@@ -24,7 +24,10 @@ Implementado:
 - stopwords de português ampliadas na extração de assuntos;
 - **front sincronizado**: exibe humor (números + rótulo em português) e assuntos;
   o `/chat` devolve `topics` e `knownTopics`, e o painel **substitui** os valores a
-  cada resposta e ao carregar a página (assuntos conhecidos no boot).
+  cada resposta e ao carregar a página (assuntos conhecidos no boot);
+- **olhos trocáveis no front**: botão 🎨 alterna entre clássico, anime, pixel, visor
+  e sono; a escolha fica no `localStorage` e o estilo convive com a reação de humor
+  (cor/escala vêm do humor, o formato vem do estilo).
 
 Pendente (ordem sugerida):
 
@@ -39,7 +42,11 @@ Pendente (ordem sugerida):
 6. telemetria do corpo em coleção `events` com TTL curto, Event Bus e registro de
    capacidades/permissões;
 7. **front**: exibir gostos/desgostos, histórico de busca (`/api/memory/search`) e a
-   memória geral com data; hoje o painel cobre humor + assuntos da conversa.
+   memória geral com data; hoje o painel cobre humor + assuntos da conversa;
+8. **rosto/expressões**: evoluir dos olhos para boca e sobrancelhas (SVG) e só depois
+   para **3D**. Observação: STL é só geometria, sem bones/morph targets — para animar
+   rosto/corpo o caminho é GLB com esqueleto + Three.js; STL teria que ser convertido
+   e rigado antes.
 
 Como consultar a memória:
 

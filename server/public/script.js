@@ -187,21 +187,63 @@ function renderTopics(topics) {
   if (seen.size === 0) el.textContent = '—';
 }
 
+// ============ ESTILOS DE OLHOS (trocáveis) ============
+const FACE_STYLES = [
+  { id: 'classic', label: 'Clássico' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'pixel', label: 'Pixel' },
+  { id: 'visor', label: 'Visor' },
+  { id: 'sleepy', label: 'Sono' }
+];
+const MOOD_CLASSES = ['happy', 'stressed', 'tired', 'neutral'];
+
+function readFaceStyle() {
+  try {
+    const saved = localStorage.getItem('faceStyle');
+    return FACE_STYLES.some((f) => f.id === saved) ? saved : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
+let faceStyle = readFaceStyle();
+
+function applyFaceStyle(styleId) {
+  const eyes = document.getElementById('eyes');
+  if (!eyes) return;
+  const valid = FACE_STYLES.some((f) => f.id === styleId) ? styleId : 'classic';
+  faceStyle = valid;
+
+  FACE_STYLES.forEach((f) => eyes.classList.remove(`style-${f.id}`));
+  eyes.classList.add(`style-${valid}`);
+
+  const btn = document.getElementById('faceBtn');
+  const label = FACE_STYLES.find((f) => f.id === valid).label;
+  if (btn) btn.textContent = `🎨 Olhos: ${label}`;
+
+  try { localStorage.setItem('faceStyle', valid); } catch { /* modo privado */ }
+}
+
+window.cycleFace = function () {
+  const index = FACE_STYLES.findIndex((f) => f.id === faceStyle);
+  const next = FACE_STYLES[(index + 1) % FACE_STYLES.length];
+  applyFaceStyle(next.id);
+  if (typeof showNotification === 'function') showNotification(`👀 Estilo: ${next.label}`, 'success');
+};
+
 // ============ FUNÇÃO DOS OLHOS ============
 function updateEyes(mood) {
   const eyes = document.getElementById('eyes');
 
   if (!eyes || !mood) return;
-  
-  if (mood.stress > 60) {
-    eyes.className = 'stressed';
-  } else if (mood.energy < 30) {
-    eyes.className = 'tired';
-  } else if (mood.happiness > 60) {
-    eyes.className = 'happy';
-  } else {
-    eyes.className = 'neutral';
-  }
+
+  const moodClass = mood.stress > 60 ? 'stressed'
+    : mood.energy < 30 ? 'tired'
+    : mood.happiness > 60 ? 'happy'
+    : 'neutral';
+
+  eyes.classList.remove(...MOOD_CLASSES);
+  eyes.classList.add(moodClass);
 }
 
 // ============ BOTÃO DE SALVAR ============
@@ -320,6 +362,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Prepara controles de áudio (TTS desabilitado até existir resposta)
   updateSpeakButton();
   setRecordingUi(false);
+
+  // Aplica o estilo de olhos salvo antes de carregar o humor
+  applyFaceStyle(faceStyle);
 
   // Carga o estado emocional real guardado (contexto → front) sin esperar al primer chat
   loadCurrentState();
