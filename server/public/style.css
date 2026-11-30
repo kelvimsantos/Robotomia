@@ -151,3 +151,93 @@ button:hover {
 #eyes.happy {
   box-shadow: 0 0 20px rgba(74,222,128,0.4);
 }
+
+/* =========================
+   ÁUDIO: GRAVAÇÃO E LEITURA (TTS)
+========================= */
+#inputRow {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+#inputRow input {
+  flex: 1 1 320px;
+  width: auto;
+  max-width: none;
+}
+
+#inputRow button {
+  margin-left: 0;
+}
+
+#micBtn.recording {
+  background: #ef4444;
+  color: #fff;
+  animation: micPulse 1.2s ease-in-out infinite;
+}
+
+#micBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+  50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+}
+
+#recordingStatus {
+  margin-top: 12px;
+  color: #f87171;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+#recordingStatus.hidden {
+  display: none;
+}
+
+#responseControls {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+#responseControls button {
+  margin-left: 0;
+}
+
+#responseControls button.speaking {
+  background: #f87171;
+  color: #020617;
+}
+
+#responseControls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#autoSpeakLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #94a3b8;
+  cursor: pointer;
+  user-select: none;
+}
+
+#autoSpeakLabel input {
+  width: auto;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}

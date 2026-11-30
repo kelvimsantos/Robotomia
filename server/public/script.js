@@ -1,6 +1,9 @@
 // public/script.js - VERSÃO COMPLETA E FUNCIONAL
 console.log('✅ script.js carregado');
 
+// Última resposta do robô (usada pelo botão de ouvir / TTS)
+let lastReplyText = '';
+
 // ============ FUNÇÃO PRINCIPAL DE ENVIAR ============
 window.send = async function() {
   console.log('🟡 Botão Enviar clicado!');
@@ -15,6 +18,7 @@ window.send = async function() {
   }
   
   console.log('📤 Enviando:', message);
+  stopSpeaking();
   responseEl.textContent = 'Pensando... 🤖';
   
   try {
@@ -35,6 +39,11 @@ window.send = async function() {
 
     responseEl.textContent = data.reply || 'Sem resposta';
 
+    // Guarda a última resposta e prepara a leitura em voz alta (TTS)
+    lastReplyText = data.reply || '';
+    updateSpeakButton();
+    if (lastReplyText && isAutoSpeakEnabled()) speakText(lastReplyText);
+
     // Atualiza o nome caso o perfil tenha mudado
     if (data.identity && data.identity.name) applyIdentity(data.identity.name);
 
@@ -51,6 +60,8 @@ window.send = async function() {
   } catch (err) {
     console.error('❌ ERRO:', err);
     responseEl.textContent = 'Erro ao falar com o robô 😣';
+    lastReplyText = '';
+    updateSpeakButton();
   }
   
   input.value = '';
@@ -240,6 +251,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Adiciona botão de salvar
   addSaveButton();
 
+  // Prepara controles de áudio (TTS desabilitado até existir resposta)
+  updateSpeakButton();
+  setRecordingUi(false);
+
   // Carga o estado emocional real guardado (contexto → front) sin esperar al primer chat
   loadCurrentState();
   
@@ -273,3 +288,235 @@ document.addEventListener('keypress', (e) => {
     }
   }
 });
+// ============ TTS: OUVIR A RESPOSTA EM VOZ ALTA ============
+const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+function getPortugueseVoice() {
+  if (!speechSupported) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (!voices.length) return null;
+  const ptVoices = voices.filter(v => /^pt([-_]|$)/i.test(v.lang));
+  return ptVoices.find(v => /^pt[-_]BR/i.test(v.lang)) || ptVoices[0] || null;
+}
+
+function isAutoSpeakEnabled() {
+  const el = document.getElementById('autoSpeak');
+  return !!(el && el.checked);
+}
+
+function setSpeakButtonState(speaking) {
+  const btn = document.getElementById('speakBtn');
+  if (!btn) return;
+  btn.textContent = speaking ? '⏹ Parar' : '🔊 Ouvir';
+  btn.classList.toggle('speaking', speaking);
+}
+
+function stopSpeaking() {
+  if (!speechSupported) return;
+  window.speechSynthesis.cancel();
+  setSpeakButtonState(false);
+}
+
+function speakText(text) {
+  if (!speechSupported) {
+    showNotification('Seu navegador não suporta leitura em voz alta', 'error');
+    return;
+  }
+  const clean = String(text || '').trim();
+  if (!clean) return;
+
+  stopSpeaking();
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = 'pt-BR';
+  utter.rate = 1;
+  utter.pitch = 1;
+  const voice = getPortugueseVoice();
+  if (voice) utter.voice = voice;
+
+  utter.onstart = () => setSpeakButtonState(true);
+  utter.onend = () => setSpeakButtonState(false);
+  utter.onerror = (event) => {
+    if (event.error !== 'interrupted' && event.error !== 'canceled') {
+      console.warn('⚠️ TTS:', event.error);
+    }
+    setSpeakButtonState(false);
+  };
+
+  window.speechSynthesis.speak(utter);
+}
+
+function updateSpeakButton() {
+  const btn = document.getElementById('speakBtn');
+  if (btn) btn.disabled = !(lastReplyText && lastReplyText.trim());
+}
+
+window.toggleSpeak = function () {
+  if (!speechSupported) {
+    showNotification('Seu navegador não suporta leitura em voz alta', 'error');
+    return;
+  }
+  if (window.speechSynthesis.speaking) {
+    stopSpeaking();
+    return;
+  }
+  const responseEl = document.getElementById('response');
+  const text = lastReplyText || (responseEl ? responseEl.textContent : '');
+  if (!text.trim() || text === 'Pensando... 🤖') {
+    showNotification('Ainda não há resposta para ouvir', 'error');
+    return;
+  }
+  speakText(text);
+};
+
+if (speechSupported) {
+  window.speechSynthesis.onvoiceschanged = () => getPortugueseVoice();
+}
+
+// ============ GRAVAÇÃO DE ÁUDIO + TRANSCRIÇÃO ============
+let mediaRecorder = null;
+let recordedChunks = [];
+let activeStream = null;
+let isRecording = false;
+let isTranscribing = false;
+
+function pickAudioMimeType() {
+  if (typeof window.MediaRecorder === 'undefined' ||
+      typeof window.MediaRecorder.isTypeSupported !== 'function') {
+    return '';
+  }
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+  return candidates.find(type => window.MediaRecorder.isTypeSupported(type)) || '';
+}
+
+function setRecordingUi(recording) {
+  const btn = document.getElementById('micBtn');
+  const status = document.getElementById('recordingStatus');
+  if (btn) {
+    btn.classList.toggle('recording', recording);
+    if (!isTranscribing) btn.textContent = recording ? '⏹ Parar' : '🎤 Gravar';
+  }
+  if (status) status.classList.toggle('hidden', !recording);
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Falha ao ler o áudio'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function transcribeBlob(blob) {
+  const btn = document.getElementById('micBtn');
+  const input = document.getElementById('input');
+  isTranscribing = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Transcrevendo…';
+  }
+
+  try {
+    const audio = await blobToBase64(blob);
+    const res = await fetch('/api/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audio, mimeType: blob.type || 'audio/webm' })
+    });
+
+    let data = {};
+    try { data = await res.json(); } catch { /* resposta sem JSON */ }
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+
+    if (input) {
+      input.value = data.text;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+    showNotification('🎤 Transcrito! Revise e envie.', 'success');
+  } catch (err) {
+    console.error('❌ Erro na transcrição:', err);
+    showNotification('❌ ' + (err.message || 'Não consegui transcrever o áudio'), 'error');
+  } finally {
+    isTranscribing = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '🎤 Gravar';
+    }
+  }
+}
+
+async function startRecording() {
+  if (isTranscribing) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showNotification('Seu navegador não suporta gravação de áudio', 'error');
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    activeStream = stream;
+    recordedChunks = [];
+
+    const mimeType = pickAudioMimeType();
+    mediaRecorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) recordedChunks.push(event.data);
+    };
+
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      recordedChunks = [];
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+      }
+      mediaRecorder = null;
+      isRecording = false;
+      setRecordingUi(false);
+      if (blob.size > 0) {
+        await transcribeBlob(blob);
+      } else {
+        showNotification('Nada foi gravado', 'error');
+      }
+    };
+
+    mediaRecorder.start();
+    isRecording = true;
+    setRecordingUi(true);
+  } catch (err) {
+    console.error('❌ Erro ao gravar:', err);
+    const message = err && err.name === 'NotAllowedError'
+      ? 'Permissão do microfone negada. Libere o microfone no navegador.'
+      : (err.message || 'Não consegui acessar o microfone');
+    showNotification('❌ ' + message, 'error');
+    if (activeStream) {
+      activeStream.getTracks().forEach(track => track.stop());
+      activeStream = null;
+    }
+    isRecording = false;
+    setRecordingUi(false);
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+}
+
+window.toggleRecording = function () {
+  if (isTranscribing) return;
+  if (isRecording) stopRecording();
+  else startRecording();
+};

@@ -13,6 +13,7 @@ import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
 import { getPersonality } from "./core/personality.js";
 import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
 import { getRecentInteractions } from "./memory/unifiedMemory.js";
+import { transcribeAudio } from "./ai/transcription.js";
 
 dotenv.config();
 
@@ -20,7 +21,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json());
+// Limite maior para receber áudio gravado no navegador (base64) na rota de transcrição
+app.use(express.json({ limit: "30mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "../client/views"));
@@ -54,6 +56,35 @@ const setupApp = async () => {
       app.post("/chat", chatController.chat);
       console.log('✅ Rota /chat configurada');
     }
+
+    // 🎤 Transcrição de áudio gravado (Speech-to-Text via Groq Whisper)
+    app.post("/api/transcribe", async (req, res) => {
+      try {
+        const rawAudio = String(req.body?.audio || "");
+        const mimeType = String(req.body?.mimeType || "audio/webm");
+        if (!rawAudio) {
+          return res.status(400).json({ success: false, error: "Áudio não enviado." });
+        }
+
+        const base64 = rawAudio.replace(/^data:[^;]+;base64,/, "");
+        const buffer = Buffer.from(base64, "base64");
+        if (!buffer.length) {
+          return res.status(400).json({ success: false, error: "Áudio inválido." });
+        }
+
+        const result = await transcribeAudio(buffer, mimeType);
+        if (!result.text) {
+          return res.status(422).json({ success: false, error: "Não entendi o áudio. Tente falar mais perto do microfone." });
+        }
+
+        console.log(`🎤 Áudio transcrito (${buffer.length} bytes): "${result.text.substring(0, 80)}"`);
+        res.json({ success: true, text: result.text, language: result.language, duration: result.duration });
+      } catch (err) {
+        console.error("🎤 Erro na transcrição:", err.message);
+        res.status(502).json({ success: false, error: err.message });
+      }
+    });
+    console.log('✅ Rota /api/transcribe configurada');
     
     // Rotas extras se existirem
     if (chatController.saveToDatabase) {
