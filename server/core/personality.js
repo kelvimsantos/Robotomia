@@ -50,6 +50,45 @@ export function learnFromInteraction(topic, emotion, intensity = 1) {
   robotState.lastUpdated = new Date();
 }
 
+// 🗑️ Remove uma preferência explícita ou inferida pelo valor.
+export function removePreference(value) {
+  const v = String(value || "").trim().toLowerCase();
+  if (!v) return false;
+  const before = (robotState.personality.preferences || []).length;
+  robotState.personality.preferences = (robotState.personality.preferences || [])
+    .filter((entry) => entry.value !== v);
+  rebuildPromotedPreferences();
+  robotState.lastUpdated = new Date();
+  return robotState.personality.preferences.length !== before;
+}
+
+function cleanTraitMap(traits = {}) {
+  const out = {};
+  if (!traits || typeof traits !== "object" || Array.isArray(traits)) return out;
+  for (const [rawName, rawValue] of Object.entries(traits)) {
+    const name = String(rawName || "").trim().toLowerCase().replace(/\s+/g, "_").slice(0, 30);
+    const number = Number(rawValue);
+    if (!/^[a-z0-9_]{2,30}$/.test(name) || !Number.isFinite(number)) continue;
+    out[name] = Math.max(0, Math.min(1, number));
+  }
+  return out;
+}
+
+export function setTraits(traits = {}) {
+  const merged = { ...robotState.personality.traits, ...cleanTraitMap(traits) };
+  robotState.personality.traits = Object.fromEntries(Object.entries(merged).slice(-12));
+  robotState.lastUpdated = new Date();
+  return getPersonality();
+}
+
+export function removeTrait(name) {
+  const key = String(name || "").trim().toLowerCase().replace(/\s+/g, "_");
+  if (!key || !(key in robotState.personality.traits)) return false;
+  delete robotState.personality.traits[key];
+  robotState.lastUpdated = new Date();
+  return true;
+}
+
 // 💥 Preferência explícita devolvida pela IA (ex: usuário revela que ama algo)
 // Pesa mais que inferência e é promovida na hora.
 export function applyExplicitPreference({ type, value } = {}) {

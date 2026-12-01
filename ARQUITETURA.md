@@ -135,11 +135,13 @@ mensagens por 5 minutos por conta (`TENANT_CHAT_MAX_PER_WINDOW`).
 
 ### Personalidade editável
 
-A tela `/app` tem a seção **🎭 Personalidade**. Nela dá para adicionar gostos,
-desgostos e traços (curiosa, amigável, brincalhona, teimosa, calma, sarcástica)
-com intensidade de 0 a 100%. Os campos de gosto/desgosto aceitam vários itens
-separados por vírgula e somam à lista existente, sem duplicar. A alteração vale
-para a próxima conversa e fica no estado do tenant. A API é:
+A tela principal do robô (`/`) e a tela `/app` têm a seção **🎭 Personalidade**.
+Nela dá para adicionar gostos, desgostos e traços (curiosa, amigável,
+brincalhona, teimosa, calma, sarcástica) com intensidade de 0 a 100%. Os campos
+de gosto/desgosto aceitam vários itens separados por vírgula e somam à lista
+existente, sem duplicar. Na tela principal, os campos ficam dentro de
+**🧠 Memória e preferências**; no `/app`, no card **🎭 Personalidade**. A
+alteração vale para a próxima conversa. A API é:
 
 ```bash
 curl -b cookies.txt -X PUT http://localhost:3000/api/tenant/personality \

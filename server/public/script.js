@@ -132,6 +132,7 @@ async function loadCurrentState() {
     const pers = data.personality || {};
     renderChipList('likes', pers.likes);
     renderChipList('dislikes', pers.dislikes);
+    renderChipList('traits', traitLabels(pers.traits));
     const known = pers.knownTopics;
     if (Array.isArray(known)) {
       const top = known
@@ -270,6 +271,100 @@ function renderChipList(id, values) {
   }
   if (seen.size === 0) el.textContent = '—';
 }
+
+const TRAIT_LABELS = {
+  curious: "curiosa",
+  friendly: "amigável",
+  playful: "brincalhona",
+  stubborn: "teimosa",
+  calm: "calma",
+  sarcastic: "sarcástica"
+};
+
+function traitLabels(traits) {
+  return Object.entries(traits || {}).map(([name, value]) => {
+    const label = TRAIT_LABELS[name] || name.replace(/_/g, " ");
+    return `${label} ${Math.round(Number(value) * 100)}%`;
+  });
+}
+
+function parseCommaList(text) {
+  return String(text || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function setPersonalityStatus(message, tone = "info") {
+  for (const id of ["personalityStatus", "settingsPersonalityStatus"]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.textContent = message;
+    el.style.color = tone === "error" ? "#fca5a5" : tone === "ok" ? "#86efac" : "#7dd3fc";
+  }
+}
+
+function updatePersonalityChips(personality) {
+  if (!personality) return;
+  renderChipList("likes", personality.likes);
+  renderChipList("dislikes", personality.dislikes);
+  renderChipList("traits", traitLabels(personality.traits));
+  renderChipList("settingsLikes", personality.likes);
+  renderChipList("settingsDislikes", personality.dislikes);
+  renderChipList("settingsTraits", traitLabels(personality.traits));
+}
+
+async function addGlobalPreferences(kind, inputId) {
+  const input = document.getElementById(inputId);
+  const items = parseCommaList(input?.value);
+  if (!items.length) {
+    setPersonalityStatus("Escreva algo antes de adicionar.", "error");
+    return;
+  }
+  setPersonalityStatus("Salvando...");
+  try {
+    const body = kind === "like" ? { likes: items } : { dislikes: items };
+    const res = await fetch("/api/profile/personality", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.error || "Não consegui salvar.");
+    updatePersonalityChips(data.personality);
+    input.value = "";
+    const label = kind === "like" ? "gosto" : "desgosto";
+    setPersonalityStatus(`${items.length} ${label}(s) adicionado(s).`, "ok");
+  } catch (error) {
+    setPersonalityStatus(error.message, "error");
+  }
+}
+
+async function saveGlobalTrait(nameId, valueId) {
+  const name = document.getElementById(nameId)?.value;
+  const number = Number(document.getElementById(valueId)?.value);
+  if (!name || !Number.isFinite(number)) {
+    setPersonalityStatus("Escolha um traço válido.", "error");
+    return;
+  }
+  setPersonalityStatus("Aplicando traço...");
+  try {
+    const res = await fetch("/api/profile/personality", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ traits: { [name]: number } })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.error || "Não consegui salvar.");
+    updatePersonalityChips(data.personality);
+    setPersonalityStatus(`Traço ${name} atualizado para ${Math.round(number * 100)}%.`, "ok");
+  } catch (error) {
+    setPersonalityStatus(error.message, "error");
+  }
+}
+
+window.addGlobalPreferences = addGlobalPreferences;
+window.saveGlobalTrait = saveGlobalTrait;
 
 function formatWhen(value) {
   if (!value) return '';
@@ -839,6 +934,7 @@ async function loadSettingsPanel() {
       const pers = data.personality || {};
       renderChipList('settingsLikes', pers.likes);
       renderChipList('settingsDislikes', pers.dislikes);
+      renderChipList('settingsTraits', traitLabels(pers.traits));
       applyVoiceProfile(data.voice || pers.voice);
     }
   } catch (e) {

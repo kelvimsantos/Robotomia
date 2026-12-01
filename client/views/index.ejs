@@ -42,10 +42,33 @@
 
   <div id="topicsLine" aria-live="polite">🏷️ Assuntos: <span id="topics">—</span></div>
 
-  <details id="memoryPanel">
+  <details id="memoryPanel" open>
     <summary>🧠 Memória e preferências</summary>
     <div class="memRow"><strong>❤️ Gosta:</strong> <span id="likes" class="chipList">—</span></div>
     <div class="memRow"><strong>💔 Não gosta:</strong> <span id="dislikes" class="chipList">—</span></div>
+    <div class="memRow"><strong>🎛️ Traços:</strong> <span id="traits" class="chipList">—</span></div>
+    <div class="memSearch">
+      <input id="newLikes" maxlength="300" placeholder="Adicionar gostos (separe por vírgula)" />
+      <button type="button" onclick="addGlobalPreferences('like', 'newLikes')">+ Gostos</button>
+    </div>
+    <div class="memSearch">
+      <input id="newDislikes" maxlength="300" placeholder="Adicionar desgostos (separe por vírgula)" />
+      <button type="button" onclick="addGlobalPreferences('dislike', 'newDislikes')">+ Desgostos</button>
+    </div>
+    <div class="memSearch">
+      <select id="newTraitName">
+        <option value="curious">Curiosa</option>
+        <option value="friendly">Amigável</option>
+        <option value="playful">Brincalhona</option>
+        <option value="stubborn">Teimosa</option>
+        <option value="calm">Calma</option>
+        <option value="sarcastic">Sarcástica</option>
+      </select>
+      <input id="newTraitValue" type="range" min="0" max="1" step="0.05" value="0.8" oninput="document.getElementById('newTraitValueLabel').textContent = Math.round(this.value * 100) + '%'" />
+      <span id="newTraitValueLabel">80%</span>
+      <button type="button" onclick="saveGlobalTrait('newTraitName', 'newTraitValue')">Aplicar traço</button>
+    </div>
+    <div id="personalityStatus" class="bodyNote" aria-live="polite"></div>
     <div class="memRow"><strong>🗓️ Memória geral:</strong></div>
     <div id="dailyMemories" class="memList">—</div>
     <div class="memSearch">
@@ -147,6 +170,7 @@
         <summary>❤️ Gosta e não gosta</summary>
         <div class="memRow"><strong>❤️ Gosta:</strong> <span id="settingsLikes" class="chipList">—</span></div>
         <div class="memRow"><strong>💔 Não gosta:</strong> <span id="settingsDislikes" class="chipList">—</span></div>
+        <div class="memRow"><strong>🎛️ Traços:</strong> <span id="settingsTraits" class="chipList">—</span></div>
         <button type="button" onclick="loadSettingsPanel()">Atualizar</button>
       </details>
 

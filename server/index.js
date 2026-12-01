@@ -13,7 +13,9 @@ import {
 } from "./memory/persistence.js";
 import { startDailySummaryWorker, summarizePendingDays } from "./memory/dailySummary.js";
 import { getEmotionState, regulateByElapsedTime, restoreEmotion } from "./core/emotion.js";
-import { getPersonality } from "./core/personality.js";
+import {
+  getPersonality, applyExplicitPreference, removePreference, setTraits, removeTrait
+} from "./core/personality.js";
 import { resolvePersona } from "./core/persona.js";
 import { chooseAnimation } from "./core/animationDirector.js";
 import {
@@ -253,6 +255,41 @@ const setupApp = async () => {
         identity: getIdentity()
       });
       res.json({ success: true, voice: voiceSummary({ voice, mood }) });
+    });
+
+    // 🎭 Adiciona/remove gostos, desgostos e traços na tela do robô
+    app.put("/api/profile/personality", async (req, res) => {
+      const list = (value) => (Array.isArray(value) ? value : String(value || "").split(","))
+        .map((item) => String(item || "").trim())
+        .filter(Boolean)
+        .slice(0, 20);
+      try {
+        const body = req.body || {};
+        for (const value of list(body.likes)) applyExplicitPreference({ type: "like", value });
+        for (const value of list(body.dislikes)) applyExplicitPreference({ type: "dislike", value });
+        for (const value of list(body.removeLikes || body.removeDislikes)) removePreference(value);
+        if (body.traits) setTraits(body.traits);
+        for (const name of list(body.removeTraits)) removeTrait(name);
+
+        const pers = getPersonality();
+        await saveRobotStateToDb({
+          emotionState: getEmotionState(),
+          personality: {
+            traits: pers.traits,
+            likes: pers.likes,
+            dislikes: pers.dislikes,
+            aspirations: pers.aspirations,
+            knownTopics: pers.knownTopics,
+            preferences: pers.preferences,
+            voice: pers.voice
+          },
+          experience: getExperience(),
+          identity: getIdentity()
+        });
+        res.json({ success: true, personality: pers });
+      } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+      }
     });
 
     // 🧪 Testa a voz sem salvar conversa, humor ou memória
