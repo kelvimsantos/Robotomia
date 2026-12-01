@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Acesso · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+</head>
+<body class="accountPage">
+  <main class="authCard gateCard">
+    <a class="brand" href="/">LunaTech</a>
+    <span class="eyebrow">Acesso rápido</span>
+    <h1>Entrar na Luna</h1>
+    <p class="muted">Libere o chat de teste ou entre com a sua conta.</p>
+
+    <% if (error) { %><div class="alert alertError"><%= error %></div><% } %>
+    <% if (showHint) { %>
+      <div class="alert">Teste local: <strong>adm123</strong> / <strong>adm123</strong></div>
+    <% } %>
+
+    <form method="post" action="/gate" class="form">
+      <label>Usuário
+        <input name="username" type="text" maxlength="80" required autofocus autocomplete="username" />
+      </label>
+      <label>Senha
+        <input name="password" type="password" maxlength="200" required autocomplete="current-password" />
+      </label>
+      <button class="primary" type="submit">Liberar chat</button>
+    </form>
+
+    <div class="gateDivider"><span>ou</span></div>
+    <div class="gateLinks">
+      <a class="button ghost" href="/login">Entrar com minha conta</a>
+      <a class="button ghost" href="/register">Criar conta</a>
+    </div>
+
+    <p class="muted gateNote">O acesso rápido é para testes. Para usar sua própria IA e seu próprio Mongo, entre na sua conta.</p>
+  </main>
+</body>
+</html>

@@ -184,3 +184,29 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #020617; }
 .button.primary:hover { filter: brightness(1.08); }
 .button.ghost { background: transparent; }
+
+.gateCard { width: min(460px, calc(100% - 32px)); }
+.gateCard h1 { margin-top: 10px; }
+.gateDivider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.gateDivider::before, .gateDivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.gateLinks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.gateNote { margin: 16px 0 0; font-size: 0.78rem; line-height: 1.45; }
+@media (max-width: 420px) {
+  .gateLinks { grid-template-columns: 1fr; }
+}

@@ -28,6 +28,9 @@ import {
 import { getRecentInteractions, clearWorkingMemory } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
 import {
+  isGateOpen, renderGate, handleGateLogin, handleGateLogout
+} from "./gate.js";
+import {
   parseBodyUpload, saveBodyModel, getBodyMeta, getBodyFile,
   deleteBodyModel, setBodyAnimation, bodyMime, BODY_ANIMATIONS
 } from "./memory/bodyModel.js";
@@ -62,8 +65,15 @@ const setupApp = async () => {
     app.use("/api/alexa", alexaRoutes.default);
     console.log('✅ Ruta /api/alexa configurada (módulo Alexa)');
     
-    // 3. Configura rotas básicas
+    // 3. Acesso rápido: a entrada principal pede a senha antes de abrir o chat
+    app.get("/gate", (req, res) => {
+      if (isGateOpen(req)) return res.redirect("/");
+      renderGate(req, res);
+    });
+    app.post("/gate", handleGateLogin);
+    app.get("/gate/logout", handleGateLogout);
     app.get("/", (req, res) => {
+      if (!isGateOpen(req)) return renderGate(req, res);
       res.render("index", {
         robotName: getIdentity().name,
         robotStatus: "Sistema de memória ativo"
@@ -80,6 +90,7 @@ const setupApp = async () => {
     const { createAccountRouter } = await import("./account/routes.js");
     app.use(createAccountRouter());
     console.log('✅ Contas e instâncias configuradas');
+    console.log('🔐 Acesso rápido: GET /gate · POST /gate');
 
     // 🎤 Transcrição de áudio gravado (Speech-to-Text via Groq Whisper)
     app.post("/api/transcribe", async (req, res) => {

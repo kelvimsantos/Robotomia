@@ -15,6 +15,7 @@ import { testMongoUri } from "./mongoTest.js";
 import { sendMail } from "./mailer.js";
 import { getTenantRuntime, invalidateTenantRuntime } from "../tenant/runtime.js";
 import { allowTenantChat } from "../tenant/rateLimit.js";
+import { setGateCookie, clearGateCookie } from "../gate.js";
 
 const SESSION_COOKIE = "luna_session";
 const SESSION_DAYS = 30;
@@ -266,7 +267,12 @@ export function createAccountRouter() {
 
   router.get("/login", (req, res) => {
     if (req.account) return res.redirect(req.account.user.emailVerified ? "/app" : "/verify");
-    res.render("login", { error: "", notice: String(req.query.notice || ""), values: {} });
+    const gateError = String(req.query.gate || "") === "1";
+    res.render("login", {
+      error: gateError ? "Acesso rápido inválido. Entre com sua conta ou crie uma." : "",
+      notice: String(req.query.notice || ""),
+      values: {}
+    });
   });
 
   router.post("/login", requireDb, async (req, res) => {
@@ -282,6 +288,7 @@ export function createAccountRouter() {
       if (!ok) throw new Error("E-mail ou senha incorretos.");
       const token = await createSession(user._id);
       setSessionCookie(res, token);
+      setGateCookie(res);
       res.redirect(user.emailVerified ? "/app" : `/verify?email=${encodeURIComponent(user.email)}`);
     } catch (error) {
       res.status(401).render("login", {
@@ -298,6 +305,7 @@ export function createAccountRouter() {
       await AccountSession.deleteOne({ tokenHash: hashToken(token) }).catch(() => {});
     }
     clearSessionCookie(res);
+    clearGateCookie(res);
     res.redirect("/login");
   });
 

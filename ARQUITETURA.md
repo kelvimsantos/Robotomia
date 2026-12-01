@@ -82,6 +82,13 @@ Implementado:
   características protegidas. O chat agora usa bolhas com indicador de digitação,
   e o TTS ajusta `rate`/`pitch` pelo humor. O fallback offline não expõe mais erro
   técnico: responde curto e natural, mantendo o log no servidor;
+- **acesso rápido da entrada**: `/` mostra a tela de acesso antes de abrir o
+  chat. O login usa `APP_GATE_USER`/`APP_GATE_PASSWORD` (padrão local
+  `adm123`/`adm123`), grava um cookie assinado `luna_gate` e libera o chat. Se a
+  senha estiver errada, redireciona para `/login?gate=1` com aviso. A tela tem
+  links para **Entrar com minha conta** (`/login`) e **Criar conta** (`/register`);
+  o logout do acesso fica em `/gate/logout`. Em produção, troque o padrão e
+  defina `APP_GATE_SECRET`;
 - **contas e instâncias**: `/register`, `/login`, `/verify`, `/forgot-password`,
   `/reset-password` e `/app`. A senha usa **bcrypt**. A criação da conta envia um
   código de 6 dígitos por e-mail (Resend, SMTP ou outbox local em dev); o reset
