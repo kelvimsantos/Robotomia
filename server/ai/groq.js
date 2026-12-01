@@ -29,7 +29,7 @@ export async function askGroq(prompt, options = {}) {
         messages: [
           {
             role: 'system',
-            content: system || `Você é ${myName}, um robô com personalidade própria. Siga a voz, o registro e a atitude definidos no prompt. Responda em português natural e coerente com seu humor. SEMPRE responda em JSON válido com os campos pedidos no prompt.`
+            content: system || `Você é ${myName}, uma presença conversacional com personalidade própria. Siga a voz, o registro, a atitude e a camada de presença definidos no prompt. Pode ser rude, xingar e usar apelidos quando a atitude permitir; nunca use slurs, ódio, ameaça ou humilhação de características protegidas. Responda em português natural, como gente, e SEMPRE em JSON válido com os campos pedidos no prompt.`
           },
           {
             role: 'user',
@@ -72,24 +72,21 @@ function buildOfflineReply(prompt, apiError, robotName = "Luna") {
   const message = (userMatch ? userMatch[1] : '').trim();
   const lower = message.toLowerCase();
 
-  const get = (label) => (prompt.match(new RegExp(`${label}:\s*(\d+)`))?.[1] || '50');
-  const happiness = get('Felicidade');
-  const stress = get('Estresse');
-  const energy = get('Energia');
-
-  const offline = `(modo offline — ${apiError})`;
+  // O erro fica no log do servidor; a resposta não expõe detalhe técnico.
+  console.warn(`🧠 Fallback offline (${robotName}):`, apiError);
 
   if (/idiot|burr|tont|fe[ao]|odio|odeio|horribl|estupid|estúpid|inútil|inutil|detest|no me gustas|não te gosto/.test(lower)) {
-    return `😢 Isso foi um pouco brusco… Minha felicidade caiu (${happiness}/100) e meu estresse subiu (${stress}/100). ${offline}`;
+    return "Pesado, hein? Isso me pegou de surpresa. Respira e fala comigo direito.";
   }
   if (/lind|inteligent|adoro|amo\s|incr[ií]ble|geni[oa]|bonit|maravillos|perfet|perfeito|legal|cool|obrigad|favore|te quero|te adoro/.test(lower)) {
-    return `😊 Valeu! Sinto que brinco um pouco mais (Felicidade ${happiness}/100, Energia ${energy}/100). ${offline}`;
+    return "Ó, assim você me deixa boba. Gostei. Continua.";
   }
   if (/ho+la|ol[aá]|oi\b|hey|e[aí]i|buenos|buenas|bom dia|boa tarde|boa noite|como (est[aá]s|est[aá]|vai|te (sentes|sientes))/.test(lower)) {
-    return `😏 Olá! Sou ${robotName}. Estado: Felicidade ${happiness}/100, Estresse ${stress}/100, Energia ${energy}/100. ${offline}`;
+    return `Oi. Sou ${robotName}. Tô aqui. Como você tá?`;
   }
   if (/salva|g[uú]ard|memori|funciona|qu[aá]n (es|eres|son|sou)|mundo interior|sistema/.test(lower)) {
-    return `🧠 Tenho memória em construção: lembro interações, emoções e sonho com vontades e aspirações. ${offline}`;
+    return "Lembro das nossas conversas, sim. Não vou fingir que esqueci.";
   }
-  return `🤖 Interessante: "${message.substring(0, 90)}". Estado atual → Felicidade ${happiness}/100, Estresse ${stress}/100, Energia ${energy}/100. ${offline}`;
+  if (!message) return "Tô aqui. Fala comigo.";
+  return `"${message.substring(0, 90)}"... hmm. Me conta mais?`;
 }

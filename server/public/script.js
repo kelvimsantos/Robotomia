@@ -3,24 +3,67 @@ console.log('✅ script.js carregado');
 
 // Última resposta do robô (usada pelo botão de ouvir / TTS)
 let lastReplyText = '';
+let lastMood = null;
 
 // ============ FUNÇÃO PRINCIPAL DE ENVIAR ============
+function chatDisplayName() {
+  const el = document.getElementById('identityName');
+  const name = el ? String(el.textContent || '').trim() : '';
+  return name && name !== '…' ? name : 'Luna';
+}
+
+function appendChatMessage(role, text, { typing = false } = {}) {
+  const log = document.getElementById('chatLog');
+  if (!log) return null;
+
+  const wrap = document.createElement('div');
+  wrap.className = `chatMessage ${role}${typing ? ' typing' : ''}`;
+
+  const author = document.createElement('span');
+  author.className = 'chatAuthor';
+  author.textContent = role === 'user' ? 'Você' : chatDisplayName();
+
+  const bubble = document.createElement('div');
+  bubble.className = 'chatBubble';
+  if (typing) {
+    for (let i = 0; i < 3; i += 1) {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      bubble.appendChild(dot);
+    }
+  } else {
+    bubble.textContent = text || '';
+  }
+
+  wrap.append(author, bubble);
+  log.appendChild(wrap);
+  log.scrollTop = log.scrollHeight;
+  return wrap;
+}
+
+function removeChatMessage(el) {
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+
 window.send = async function() {
   console.log('🟡 Botão Enviar clicado!');
-  
+
   const input = document.getElementById('input');
   const responseEl = document.getElementById('response');
-  
+
   const message = input.value.trim();
   if (!message) {
     console.log('⚠️ Mensagem vazia');
     return;
   }
-  
+
   console.log('📤 Enviando:', message);
   stopSpeaking();
-  responseEl.textContent = 'Pensando... 🤖';
-  
+  appendChatMessage('user', message);
+  input.value = '';
+  const typingEl = appendChatMessage('bot', '', { typing: true });
+  if (responseEl) responseEl.textContent = '';
+
   try {
     const res = await fetch('/chat', {
       method: 'POST',
@@ -29,20 +72,22 @@ window.send = async function() {
     });
 
     console.log('📥 Status:', res.status);
-    
+
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    
+
     const data = await res.json();
     console.log('✅ Resposta recebida:', data);
 
-    responseEl.textContent = data.reply || 'Sem resposta';
+    removeChatMessage(typingEl);
+    const reply = data.reply || 'Sem resposta';
+    appendChatMessage('bot', reply);
+    if (responseEl) responseEl.textContent = reply;
 
     // Guarda a última resposta e prepara a leitura em voz alta (TTS)
-    lastReplyText = data.reply || '';
+    lastReplyText = reply;
     updateSpeakButton();
-    if (lastReplyText && isAutoSpeakEnabled()) speakText(lastReplyText);
 
     // Atualiza o nome caso o perfil tenha mudado
     if (data.identity && data.identity.name) applyIdentity(data.identity.name);
@@ -56,17 +101,18 @@ window.send = async function() {
       renderChipList('dislikes', data.personality.dislikes);
     }
     if (autoAnimationEnabled()) applyAnimation(data.animation, data.animationInfo);
+    if (lastReplyText && isAutoSpeakEnabled()) speakText(lastReplyText, lastMood);
 
   } catch (err) {
     console.error('❌ ERRO:', err);
-    responseEl.textContent = 'Erro ao falar com o robô 😣';
+    removeChatMessage(typingEl);
+    const fallback = 'Deu ruim aqui... tenta de novo?';
+    appendChatMessage('bot', fallback);
+    if (responseEl) responseEl.textContent = fallback;
     lastReplyText = '';
     updateSpeakButton();
   }
-  
-  input.value = '';
 };
-
 // ============ CARGA EL ESTADO GUARDADO (front siempre sincronizado) ============
 async function loadCurrentState() {
   try {
@@ -160,6 +206,7 @@ function renderMood(mood) {
   const happiness = Number(mood.happiness);
   const energy = Number(mood.energy);
   const stress = Number(mood.stress);
+  lastMood = { ...mood };
 
   const setValue = (id, value) => {
     const el = document.getElementById(id);
@@ -1038,7 +1085,26 @@ function stopSpeaking() {
   setSpeakButtonState(false);
 }
 
-function speakText(text) {
+function ttsProsody(mood) {
+  const energy = Number(mood?.energy ?? 50);
+  const stress = Number(mood?.stress ?? 50);
+  const happiness = Number(mood?.happiness ?? 50);
+  let rate = 1;
+  let pitch = 1;
+  if (energy <= 30) rate -= 0.1;
+  if (stress >= 70) {
+    rate += 0.08;
+    pitch -= 0.05;
+  }
+  if (happiness >= 75) pitch += 0.08;
+  if (happiness <= 25) {
+    rate -= 0.05;
+    pitch -= 0.05;
+  }
+  return { rate, pitch };
+}
+
+function speakText(text, mood = lastMood) {
   if (!speechSupported) {
     showNotification('Seu navegador não suporta leitura em voz alta', 'error');
     return;
@@ -1049,8 +1115,9 @@ function speakText(text) {
   stopSpeaking();
   const utter = new SpeechSynthesisUtterance(clean);
   utter.lang = 'pt-BR';
-  utter.rate = 1;
-  utter.pitch = 1;
+  const prosody = ttsProsody(mood);
+  utter.rate = prosody.rate;
+  utter.pitch = prosody.pitch;
   const voice = getPortugueseVoice();
   if (voice) utter.voice = voice;
 
@@ -1082,7 +1149,7 @@ window.toggleSpeak = function () {
   }
   const responseEl = document.getElementById('response');
   const text = lastReplyText || (responseEl ? responseEl.textContent : '');
-  if (!text.trim() || text === 'Pensando... 🤖') {
+  if (!text.trim() || text === 'Pensando... 🤖' || text === 'Digitando...') {
     showNotification('Ainda não há resposta para ouvir', 'error');
     return;
   }

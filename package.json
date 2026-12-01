@@ -18,6 +18,7 @@
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
+    "linkedom": "^0.18.15",
     "nodemon": "^3.1.11"
   }
 }

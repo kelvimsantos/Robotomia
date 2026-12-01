@@ -252,14 +252,13 @@ USUÁRIO DISSE:
 "${message}"
 
 Responda em texto puro (sem JSON), em 1 a 3 frases, mantendo a voz e a atitude.`;
-        let preview = await askGroq(prompt, {
-          system: `Você é ${name}. Responda em texto puro, sem JSON, em português, mantendo a voz e a atitude pedidas.`,
-          temperature: 0.9,
-          maxTokens: 180
-        });
-        if (/modo offline/i.test(String(preview))) {
-          preview = voicePreviewSample({ voice, mood });
-        }
+        const preview = process.env.GROQ_API_KEY
+          ? await askGroq(prompt, {
+              system: `Você é ${name}. Responda em texto puro, sem JSON, em português, mantendo a voz e a atitude pedidas.`,
+              temperature: 0.9,
+              maxTokens: 180
+            })
+          : voicePreviewSample({ voice, mood });
         res.json({ success: true, preview, voice: voiceSummary({ voice, mood }) });
       } catch (error) {
         res.status(500).json({ success: false, error: error.message });

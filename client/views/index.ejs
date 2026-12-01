@@ -71,6 +71,8 @@
     <button id="bodyBtn" onclick="openBodyDialog()" title="Ajustes: aparência, memórias e corpo 3D">⚙️ Ajustes</button>
   </div>
 
+  <div id="chatLog" class="chatLog" aria-live="polite"></div>
+
   <div id="inputRow">
     <input id="input" placeholder="Fale com o robô..." />
     <button onclick="send()">Enviar</button>
@@ -78,7 +80,7 @@
   </div>
   <div id="recordingStatus" class="hidden" aria-live="polite">🔴 Gravando…</div>
 
-  <pre id="response"></pre>
+  <pre id="response" hidden></pre>
 
   <div id="responseControls">
     <button id="speakBtn" type="button" onclick="toggleSpeak()" disabled title="Ouvir a última resposta em voz alta">🔊 Ouvir</button>

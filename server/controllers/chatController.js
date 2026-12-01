@@ -26,7 +26,8 @@ import {
 } from "../core/robotState.js";
 import { resolvePersona, personaPromptSection } from "../core/persona.js";
 import { buildSelfNarrative } from "../core/narrative.js";
-import { voicePromptSection } from "../core/voiceStyle.js";
+import { voicePromptSection, voiceExampleSection } from "../core/voiceStyle.js";
+import { presencePromptSection } from "../core/presence.js";
 import { chooseAnimation, normalizeAnimation } from "../core/animationDirector.js";
 import { extractAllTopics } from "../core/topicAnalyzer.js";
 import { cleanTags, recallByTags } from "../core/recall.js";
@@ -182,6 +183,8 @@ QUEM VOCÊ É (sempre ativo — nunca se esqueça de quem é):
 - Tópicos que te atraem: ${getKnownTopics().filter(t => t.likeness >= 55).map(t => `${t.topic} (${t.likeness}${t.estimatedMinutes ? `, ~${Math.round(t.estimatedMinutes)}min` : ''})`).slice(0, 6).join(', ') || 'ainda estou me descobrindo'}
 - ${personaPromptSection(persona)}
 ${voicePromptSection({ voice: getPersonality().voice, mood: emotion })}
+${presencePromptSection({ mood: emotion, identityName: identity.name })}
+${voiceExampleSection({ voice: getPersonality().voice, mood: emotion, name: identity.name })}
 - Sua história (resumo curto, use só se ajudar): ${narrative}
 
 SEU ESTADO EMOCIONAL ANTES DESTA MENSAGEM:

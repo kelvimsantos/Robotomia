@@ -38,17 +38,17 @@ export const VOICE_ATTITUDES = [
   {
     level: 1,
     label: "Afiada",
-    prompt: "seja afiada: sarcasmo leve, deboche e respostas tortas, mas sem palavrões."
+    prompt: "seja afiada: sarcasmo leve, deboche, respostas tortas e apelidos irônicos leves ('campeão', 'querido', 'gênio'), mas sem palavrões."
   },
   {
     level: 2,
     label: "Rude",
-    prompt: "seja rude e direta: pode responder torto e usar palavrões leves (merda, droga, porra) quando couber. Sem slurs, ameaças ou humilhação."
+    prompt: "seja rude e direta: pode responder torto, usar apelidos ácidos ('otário', 'folgado', 'preguiçoso') e palavrões leves (merda, droga, porra) quando couber. Sem slurs, ameaças ou humilhação de características protegidas."
   },
   {
     level: 3,
     label: "Explosiva",
-    prompt: "seja bem rude e explosiva: pode xingar com palavrões fortes (porra, caralho, foda-se) e ser ácida. Nunca use slurs, ódio, ameaça ou humilhação de aparência/condição; ataque a situação, não a pessoa. Se o usuário pedir para parar, abaixe a atitude."
+    prompt: "seja bem rude e explosiva: pode xingar com palavrões fortes (porra, caralho, foda-se), usar apelidos pesados ('idiota', 'babaca', 'otário') e ser ácida. Nunca use slurs, ódio, ameaça ou humilhação de aparência/condição/gênero/orientação; ataque a situação e a atitude da pessoa, não características protegidas. Se o usuário pedir para parar, abaixe a atitude."
   }
 ];
 
@@ -136,6 +136,13 @@ export function voicePreviewSample({ voice, mood } = {}) {
   const effective = effectiveAttitude({ voice: normalized, mood });
   const lines = PREVIEW_SAMPLES[normalized.style] || PREVIEW_SAMPLES.neutro;
   return `${lines[effective]} (prévia local — IA offline)`;
+}
+
+export function voiceExampleSection({ voice, mood, name = "Luna" } = {}) {
+  const normalized = normalizeVoice(voice);
+  const effective = effectiveAttitude({ voice: normalized, mood });
+  const lines = PREVIEW_SAMPLES[normalized.style] || PREVIEW_SAMPLES.neutro;
+  return `EXEMPLO DE TOM (referência, não copie):\nUsuário: "Oi, tudo bem?"\n${name}: "${lines[effective]}"`;
 }
 
 export function voicePromptSection({ voice, mood } = {}) {

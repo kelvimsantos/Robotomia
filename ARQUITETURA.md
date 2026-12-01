@@ -74,7 +74,14 @@ Implementado:
   prompt recebe essa voz, então ela pode ser sarcástica, rude e xingar conforme o
   nível — sempre sem slurs, ódio, ameaça ou humilhação de características pessoais.
   A escolha fica em `personality.voice` no `RobotState` e pode ser testada sem
-  salvar conversa pelo botão **Testar** (`POST /api/voice/preview`).
+  salvar conversa pelo botão **Testar** (`POST /api/voice/preview`);
+- **camada de presença**: o prompt ganhou regras anti-assistente (reagir antes de
+  responder, 1–3 frases, opinião, continuidade, sem “Como posso ajudar?”), ritmo
+  por humor/energia e um exemplo de tom por registro. Palavrões e apelidos são
+  permitidos conforme a atitude; o limite é slurs, ódio, ameaça e humilhação de
+  características protegidas. O chat agora usa bolhas com indicador de digitação,
+  e o TTS ajusta `rate`/`pitch` pelo humor. O fallback offline não expõe mais erro
+  técnico: responde curto e natural, mantendo o log no servidor.
 
 Pendente (ordem sugerida):
 
