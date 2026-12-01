@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Entrar · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+</head>
+<body class="accountPage">
+  <main class="authCard">
+    <a class="brand" href="/">LunaTech</a>
+    <h1>Entrar</h1>
+    <p class="muted">Acesse a configuração da sua instância.</p>
+    <% if (notice) { %><div class="alert alertOk"><%= notice %></div><% } %>
+    <% if (error) { %><div class="alert alertError"><%= error %></div><% } %>
+    <form method="post" action="/login" class="form">
+      <label>E-mail
+        <input name="email" type="email" value="<%= values.email || '' %>" maxlength="254" required autocomplete="email" />
+      </label>
+      <label>Senha
+        <input name="password" type="password" maxlength="200" required autocomplete="current-password" />
+      </label>
+      <button class="primary" type="submit">Entrar</button>
+    </form>
+    <p class="muted"><a href="/forgot-password">Esqueci minha senha</a></p>
+    <p class="muted">Ainda não tem conta? <a href="/register">Criar conta</a></p>
+  </main>
+</body>
+</html>

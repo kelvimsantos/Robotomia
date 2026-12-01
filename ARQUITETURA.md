@@ -81,7 +81,15 @@ Implementado:
   permitidos conforme a atitude; o limite é slurs, ódio, ameaça e humilhação de
   características protegidas. O chat agora usa bolhas com indicador de digitação,
   e o TTS ajusta `rate`/`pitch` pelo humor. O fallback offline não expõe mais erro
-  técnico: responde curto e natural, mantendo o log no servidor.
+  técnico: responde curto e natural, mantendo o log no servidor;
+- **contas e instâncias**: `/register`, `/login`, `/verify`, `/forgot-password`,
+  `/reset-password` e `/app`. A senha usa **bcrypt**. A criação da conta envia um
+  código de 6 dígitos por e-mail (Resend, SMTP ou outbox local em dev); o reset
+  envia um link de 30 minutos e encerra as sessões antigas. A página `/app` mostra
+  a instância do usuário com cérebro de IA, URI do Mongo e consentimentos. As
+  credenciais são criptografadas com AES-256-GCM (`APP_ENCRYPTION_KEY`) e nunca
+  voltam completas para o front. O chat isolado por conta ainda é fase 2; hoje a
+  tela guarda e testa as credenciais.
 
 Pendente (ordem sugerida):
 
@@ -97,7 +105,12 @@ Pendente (ordem sugerida):
 4. **upload autenticado e maior**: hoje o `/api/body` não tem auth e limita a 6 MB.
    Para modelos maiores, migrar o binário para GridFS;
 5. **calibrar a direção de animação**: a IA já escolhe o campo e o classificador é
-   fallback; ajustar vocabulário/limiares com o uso real (ironia, contexto e gírias).
+   fallback; ajustar vocabulário/limiares com o uso real (ironia, contexto e gírias);
+6. **isolar o runtime por conta**: `/app` já guarda as credenciais, mas o chat em
+   `/` ainda é single-tenant; a fase 2 deve carregar `RobotState`, emoção, memória,
+   personalidade e clientes Mongo/IA por usuário;
+7. **endurecer a conta**: CSRF nas mutações, rate limit distribuído (Redis) e
+   confirmação de e-mail obrigatória em produção.
 
 Como consultar a memória:
 

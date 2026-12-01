@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sua instância · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+</head>
+<body class="accountPage">
+  <%
+    const statusLabel = (value) => ({ ok: 'Conectado', saved: 'Salvo', error: 'Erro', empty: 'Não configurado' }[value] || value);
+  %>
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="accountShell">
+    <section class="heroCard">
+      <span class="eyebrow">Sua instância</span>
+      <h1><%= workspace ? workspace.name : 'Minha Luna' %></h1>
+      <p class="muted">Esta é a configuração da sua conta. O cérebro e o banco são escolhidos por você e ficam criptografados aqui.</p>
+      <% if (workspace) { %>
+        <div class="statusGrid">
+          <div class="statusCard">
+            <span class="statusLabel">🧠 Cérebro</span>
+            <strong><%= workspace.ai.provider %> · <%= workspace.ai.model || 'modelo não definido' %></strong>
+            <span id="aiPill" class="pill <%= workspace.ai.status === 'ok' ? 'ok' : workspace.ai.status === 'error' ? 'error' : 'empty' %>"><%= statusLabel(workspace.ai.status) %></span>
+            <small><%= workspace.ai.configured ? 'Chave ' + workspace.ai.keyLast4 : 'Nenhuma chave salva' %></small>
+          </div>
+          <div class="statusCard">
+            <span class="statusLabel">🗄️ Banco</span>
+            <strong><%= workspace.mongo.host || 'Mongo não configurado' %></strong>
+            <span id="mongoPill" class="pill <%= workspace.mongo.status === 'ok' ? 'ok' : workspace.mongo.status === 'error' ? 'error' : 'empty' %>"><%= statusLabel(workspace.mongo.status) %></span>
+            <small><%= workspace.mongo.configured ? 'Banco ' + workspace.mongo.database : 'Nenhuma URI salva' %></small>
+          </div>
+        </div>
+      <% } %>
+    </section>
+
+    <% if (notice) { %><div class="alert alertOk"><%= notice %></div><% } %>
+    <% if (error) { %><div class="alert alertError"><%= error %></div><% } %>
+
+    <% if (workspace) { %>
+      <section class="card">
+        <div class="cardHead">
+          <div>
+            <h2>🧠 Cérebro de IA</h2>
+            <p class="muted">Use a chave da sua conta. Ela nunca volta completa para a tela.</p>
+          </div>
+        </div>
+        <form id="aiForm" class="form" onsubmit="event.preventDefault(); saveAi();">
+          <div class="formRow">
+            <label>Provedor
+              <select id="aiProvider" onchange="syncProviderDefaults()">
+                <% for (const provider of providers) { %>
+                  <option value="<%= provider.id %>" <%= workspace.ai.provider === provider.id ? 'selected' : '' %>><%= provider.label %></option>
+                <% } %>
+              </select>
+            </label>
+            <label>Modelo
+              <input id="aiModel" value="<%= workspace.ai.model %>" placeholder="modelo" />
+            </label>
+          </div>
+          <label>URL base (opcional)
+            <input id="aiBaseUrl" value="<%= workspace.ai.baseUrl %>" placeholder="https://api.exemplo.com/v1" />
+          </label>
+          <label>Chave da IA
+            <input id="aiApiKey" type="password" autocomplete="off" placeholder="<%= workspace.ai.configured ? workspace.ai.keyLast4 + ' — deixe vazio para manter' : 'cole a chave da sua conta' %>" />
+          </label>
+          <div class="actions">
+            <button class="primary" type="submit">Salvar IA</button>
+            <button type="button" onclick="testAi()">Testar IA</button>
+          </div>
+          <div id="aiStatus" class="inlineStatus"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="cardHead">
+          <div>
+            <h2>🗄️ Banco Mongo</h2>
+            <p class="muted">A URI é criptografada. Em produção, prefira Atlas com IP allowlist.</p>
+          </div>
+        </div>
+        <form id="mongoForm" class="form" onsubmit="event.preventDefault(); saveMongo();">
+          <label>URI do MongoDB
+            <input id="mongoUri" type="password" autocomplete="off" placeholder="<%= workspace.mongo.configured ? workspace.mongo.host + ' — deixe vazio para manter' : 'mongodb+srv://usuario:senha@cluster/db' %>" />
+          </label>
+          <div class="actions">
+            <button class="primary" type="submit">Salvar Mongo</button>
+            <button type="button" onclick="testMongo()">Testar conexão</button>
+          </div>
+          <div id="mongoStatus" class="inlineStatus"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="cardHead">
+          <div>
+            <h2>🔑 Senha</h2>
+            <p class="muted">Troque a senha da conta. As outras sessões serão encerradas.</p>
+          </div>
+        </div>
+        <form id="passwordForm" class="form" onsubmit="event.preventDefault(); changePassword();">
+          <label>Senha atual
+            <input id="currentPassword" type="password" autocomplete="current-password" required />
+          </label>
+          <div class="formRow">
+            <label>Nova senha
+              <input id="newPassword" type="password" minlength="8" maxlength="200" autocomplete="new-password" required />
+            </label>
+            <label>Confirmar nova senha
+              <input id="confirmPassword" type="password" minlength="8" maxlength="200" autocomplete="new-password" required />
+            </label>
+          </div>
+          <div class="actions">
+            <button class="primary" type="submit">Trocar senha</button>
+          </div>
+          <div id="passwordStatus" class="inlineStatus"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="cardHead">
+          <div>
+            <h2>🔐 Privacidade e uso dos dados</h2>
+            <p class="muted">Você escolhe o que a sua instância pode guardar e usar.</p>
+          </div>
+        </div>
+        <form id="consentForm" class="form" onsubmit="event.preventDefault(); saveConsent();">
+          <label class="check"><input id="consentStore" type="checkbox" <%= workspace.consent.storeConversations ? 'checked' : '' %> /> Guardar conversas</label>
+          <label class="check"><input id="consentMemory" type="checkbox" <%= workspace.consent.useForMemory ? 'checked' : '' %> /> Usar para memória e personalidade</label>
+          <label class="check"><input id="consentTraining" type="checkbox" <%= workspace.consent.useForTraining ? 'checked' : '' %> /> Usar para melhorar/treinar modelos (opt-in)</label>
+          <label>Retenção
+            <select id="consentRetention">
+              <option value="30" <%= workspace.consent.retentionDays === 30 ? 'selected' : '' %>>30 dias</option>
+              <option value="90" <%= workspace.consent.retentionDays === 90 ? 'selected' : '' %>>90 dias</option>
+              <option value="365" <%= workspace.consent.retentionDays === 365 ? 'selected' : '' %>>365 dias</option>
+            </select>
+          </label>
+          <div class="actions">
+            <button class="primary" type="submit">Salvar privacidade</button>
+          </div>
+          <div id="consentStatus" class="inlineStatus"></div>
+        </form>
+      </section>
+    <% } %>
+
+    <p class="muted smallNote">O chat isolado por conta será ativado na próxima fase. Esta tela já guarda e testa as credenciais da sua instância.</p>
+  </main>
+
+  <script src="/account.js" defer></script>
+</body>
+</html>

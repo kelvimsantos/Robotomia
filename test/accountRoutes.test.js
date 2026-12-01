@@ -1,0 +1,219 @@
+import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import request from "supertest";
+import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import { createAccountRouter } from "../server/account/routes.js";
+import { AccountUser, Workspace, AccountSession } from "../server/account/models.js";
+import { decryptSecret } from "../server/account/crypto.js";
+import { outbox } from "../server/account/mailer.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+let mongo;
+let app;
+
+before(async () => {
+  process.env.APP_ENCRYPTION_KEY = "integration-test-key";
+  process.env.NODE_ENV = "test";
+  process.env.APP_URL = "http://localhost:3000";
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+  app = express();
+  app.set("view engine", "ejs");
+  app.set("views", path.join(__dirname, "../client/views"));
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+  app.use(createAccountRouter());
+});
+
+beforeEach(async () => {
+  outbox.length = 0;
+  await Promise.all([
+    AccountUser.deleteMany({}),
+    Workspace.deleteMany({}),
+    AccountSession.deleteMany({})
+  ]);
+});
+
+after(async () => {
+  await mongoose.disconnect();
+  await mongo.stop();
+});
+
+async function registerVerified(agent, email, password = "senha-segura-123") {
+  const register = await agent.post("/register").type("form").send({
+    name: "Luna Teste",
+    email,
+    password
+  });
+  assert.equal(register.status, 302);
+  const entry = outbox.at(-1);
+  assert.equal(entry.to, email);
+  const verify = await agent.post("/verify").type("form").send({
+    email,
+    code: entry.meta.code
+  });
+  assert.equal(verify.status, 302);
+  assert.equal(verify.headers.location, "/app");
+}
+
+test("registers, requires e-mail confirmation and opens the instance", async () => {
+  const agent = request.agent(app);
+  const register = await agent.post("/register").type("form").send({
+    name: "Luna Teste",
+    email: "luna@example.com",
+    password: "senha-segura-123"
+  });
+  assert.equal(register.status, 302);
+  assert.match(register.headers.location, /^\/verify\?email=/);
+
+  const blocked = await agent.get("/app");
+  assert.equal(blocked.status, 302);
+  assert.match(blocked.headers.location, /^\/verify/);
+
+  const apiBlocked = await agent.get("/api/account");
+  assert.equal(apiBlocked.status, 403);
+  assert.equal(apiBlocked.body.needsVerification, true);
+
+  const entry = outbox.at(-1);
+  assert.equal(entry.to, "luna@example.com");
+  assert.match(entry.subject, /Confirme sua conta/);
+  assert.match(entry.meta.code, /^\d{6}$/);
+
+  const verify = await agent.post("/verify").type("form").send({
+    email: "luna@example.com",
+    code: entry.meta.code
+  });
+  assert.equal(verify.status, 302);
+  assert.equal(verify.headers.location, "/app");
+
+  const page = await agent.get("/app");
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Sua instância/);
+  assert.match(page.text, /Cérebro de IA/);
+  assert.match(page.text, /Banco Mongo/);
+
+  const me = await agent.get("/api/auth/me");
+  assert.equal(me.status, 200);
+  assert.equal(me.body.account.emailVerified, true);
+
+  const logout = await agent.post("/logout");
+  assert.equal(logout.status, 302);
+  const afterLogout = await agent.get("/app");
+  assert.equal(afterLogout.status, 302);
+  assert.equal(afterLogout.headers.location, "/login");
+});
+
+test("stores AI and Mongo credentials encrypted and never returns the full values", async () => {
+  const agent = request.agent(app);
+  await registerVerified(agent, "secret@example.com");
+
+  const ai = await agent.put("/api/account/ai").send({
+    provider: "groq",
+    model: "openai/gpt-oss-120b",
+    apiKey: "gsk_super_secret_1234"
+  });
+  assert.equal(ai.status, 200);
+  assert.equal(ai.body.workspace.ai.keyLast4, "••••1234");
+  assert.equal(JSON.stringify(ai.body).includes("gsk_super_secret_1234"), false);
+
+  const user = await AccountUser.findOne({ email: "secret@example.com" });
+  let workspace = await Workspace.findOne({ ownerId: user._id });
+  assert.notEqual(workspace.ai.keyEncrypted, "gsk_super_secret_1234");
+  assert.equal(decryptSecret(workspace.ai.keyEncrypted), "gsk_super_secret_1234");
+
+  const mongoUri = "mongodb://127.0.0.1:27017/luna_secret";
+  const mongoRes = await agent.put("/api/account/mongo").send({ uri: mongoUri });
+  assert.equal(mongoRes.status, 200);
+  assert.equal(mongoRes.body.workspace.mongo.database, "luna_secret");
+  assert.equal(JSON.stringify(mongoRes.body).includes(mongoUri), false);
+
+  workspace = await Workspace.findOne({ ownerId: user._id });
+  assert.notEqual(workspace.mongo.uriEncrypted, mongoUri);
+  assert.equal(decryptSecret(workspace.mongo.uriEncrypted), mongoUri);
+
+  const keep = await agent.put("/api/account/mongo").send({ uri: "" });
+  assert.equal(keep.status, 200);
+  workspace = await Workspace.findOne({ ownerId: user._id });
+  assert.equal(decryptSecret(workspace.mongo.uriEncrypted), mongoUri);
+});
+
+test("saves privacy choices and rejects invalid credentials", async () => {
+  const agent = request.agent(app);
+  await registerVerified(agent, "privacy@example.com");
+
+  const consent = await agent.put("/api/account/consent").send({
+    storeConversations: true,
+    useForMemory: false,
+    useForTraining: false,
+    retentionDays: 90
+  });
+  assert.equal(consent.status, 200);
+  assert.equal(consent.body.workspace.consent.useForMemory, false);
+  assert.equal(consent.body.workspace.consent.retentionDays, 90);
+
+  const invalidAi = await agent.put("/api/account/ai").send({
+    provider: "inexistente",
+    model: "x",
+    apiKey: "k"
+  });
+  assert.equal(invalidAi.status, 400);
+
+  const invalidMongo = await agent.put("/api/account/mongo").send({ uri: "http://localhost/db" });
+  assert.equal(invalidMongo.status, 400);
+});
+
+test("rejects duplicate accounts and protects the account API", async () => {
+  const first = request.agent(app);
+  const payload = { email: "dup@example.com", password: "senha-segura-123" };
+  const created = await first.post("/register").type("form").send(payload);
+  assert.equal(created.status, 302);
+
+  const second = request.agent(app);
+  const duplicate = await second.post("/register").type("form").send(payload);
+  assert.ok([400, 409].includes(duplicate.status));
+  assert.match(duplicate.text, /Já existe uma conta/);
+
+  const anonymous = await request(app).get("/api/account");
+  assert.equal(anonymous.status, 401);
+});
+
+test("resets the password with an e-mail link and invalidates old sessions", async () => {
+  const agent = request.agent(app);
+  await registerVerified(agent, "reset@example.com", "senha-antiga-123");
+  await agent.post("/logout");
+
+  const forgot = await agent.post("/forgot-password").type("form").send({ email: "reset@example.com" });
+  assert.equal(forgot.status, 200);
+  const reset = outbox.at(-1);
+  assert.equal(reset.meta.type, "reset");
+  assert.match(reset.meta.token, /.+/);
+
+  const page = await agent.get(`/reset-password?token=${reset.meta.token}`);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Criar nova senha/);
+
+  const changed = await agent.post("/reset-password").type("form").send({
+    token: reset.meta.token,
+    password: "senha-nova-123",
+    confirmPassword: "senha-nova-123"
+  });
+  assert.equal(changed.status, 302);
+  assert.match(changed.headers.location, /^\/login\?notice=/);
+
+  const oldAgain = await agent.post("/login").type("form").send({
+    email: "reset@example.com",
+    password: "senha-antiga-123"
+  });
+  assert.equal(oldAgain.status, 401);
+
+  const newLogin = await agent.post("/login").type("form").send({
+    email: "reset@example.com",
+    password: "senha-nova-123"
+  });
+  assert.equal(newLogin.status, 302);
+  assert.equal(newLogin.headers.location, "/app");
+});

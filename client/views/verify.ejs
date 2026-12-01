@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Confirmar e-mail · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+</head>
+<body class="accountPage">
+  <main class="authCard">
+    <a class="brand" href="/">LunaTech</a>
+    <h1>Confirme seu e-mail</h1>
+    <p class="muted">Enviamos um código de 6 dígitos para o e-mail cadastrado. Ele expira em 15 minutos.</p>
+    <% if (sent === "1") { %><div class="alert alertOk">Código enviado. Confira sua caixa de entrada e o spam.</div><% } %>
+    <% if (notice) { %><div class="alert alertOk"><%= notice %></div><% } %>
+    <% if (error) { %><div class="alert alertError"><%= error %></div><% } %>
+    <form method="post" action="/verify" class="form">
+      <label>E-mail
+        <input name="email" type="email" value="<%= email %>" maxlength="254" required autocomplete="email" />
+      </label>
+      <label>Código
+        <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autocomplete="one-time-code" />
+      </label>
+      <button class="primary" type="submit">Confirmar conta</button>
+    </form>
+    <form method="post" action="/verify/resend" class="form" style="margin-top: 14px;">
+      <input type="hidden" name="email" value="<%= email %>" />
+      <button type="submit">Reenviar código</button>
+    </form>
+    <p class="muted">Não enviamos senha por e-mail; enviamos um código de confirmação. <a href="/login">Voltar ao login</a></p>
+  </main>
+</body>
+</html>

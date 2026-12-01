@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Criar conta · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+</head>
+<body class="accountPage">
+  <main class="authCard">
+    <a class="brand" href="/">LunaTech</a>
+    <h1>Criar sua conta</h1>
+    <p class="muted">Cada conta tem a própria instância, com o cérebro de IA e o Mongo que você escolher.</p>
+    <% if (error) { %><div class="alert alertError"><%= error %></div><% } %>
+    <form method="post" action="/register" class="form">
+      <label>Nome
+        <input name="name" value="<%= values.name || '' %>" maxlength="80" placeholder="Como quer ser chamado?" />
+      </label>
+      <label>E-mail
+        <input name="email" type="email" value="<%= values.email || '' %>" maxlength="254" required placeholder="voce@exemplo.com" />
+      </label>
+      <label>Senha
+        <input name="password" type="password" minlength="8" maxlength="200" required placeholder="mínimo 8 caracteres" />
+      </label>
+      <button class="primary" type="submit">Criar conta</button>
+    </form>
+    <p class="muted">Já tem conta? <a href="/login">Entrar</a></p>
+  </main>
+</body>
+</html>

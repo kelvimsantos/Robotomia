@@ -38,8 +38,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set("trust proxy", 1);
 // Limite maior para receber áudio gravado no navegador (base64) na rota de transcrição
 app.use(express.json({ limit: "30mb" }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "../client/views"));
@@ -73,6 +75,11 @@ const setupApp = async () => {
       app.post("/chat", chatController.chat);
       console.log('✅ Rota /chat configurada');
     }
+
+    // 👤 Contas, login e configuração da instância do usuário
+    const { createAccountRouter } = await import("./account/routes.js");
+    app.use(createAccountRouter());
+    console.log('✅ Contas e instâncias configuradas');
 
     // 🎤 Transcrição de áudio gravado (Speech-to-Text via Groq Whisper)
     app.post("/api/transcribe", async (req, res) => {
@@ -503,6 +510,7 @@ const startServer = async () => {
       console.log(`🤖 ${getIdentity().name} online em http://localhost:${PORT}`);
       console.log(`💬 Chat: POST /chat`);
       console.log(`📊 Estado: GET /api/current-state`);
+      console.log(`👤 Conta: GET /register · GET /login · GET /app`);
       console.log(`❤️  Saúde: GET /health`);
     });
     
