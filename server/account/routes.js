@@ -515,6 +515,17 @@ export function createAccountRouter() {
     }
   });
 
+  router.put("/api/tenant/personality", requireAuth, requireVerified, requireDb, async (req, res) => {
+    try {
+      const workspace = await ensureWorkspace(req.account.user);
+      const runtime = await getTenantRuntime({ user: req.account.user, workspace });
+      const state = await runtime.updatePersonality(req.body || {});
+      res.json({ success: true, state });
+    } catch (error) {
+      res.status(400).json({ success: false, error: safeMessage(error) });
+    }
+  });
+
   router.get("/api/auth/me", requireAuth, (req, res) => {
     res.json({
       success: true,

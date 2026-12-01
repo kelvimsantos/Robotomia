@@ -139,6 +139,42 @@ function rememberPreference(state, preference) {
   }
 }
 
+function cleanList(value, max = 20) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of value) {
+    const text = String(item || "").trim().slice(0, 80);
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function mergeList(current, add, remove) {
+  const removeSet = new Set(cleanList(remove).map((item) => item.toLowerCase()));
+  const out = cleanList(current).filter((item) => !removeSet.has(item.toLowerCase()));
+  for (const item of cleanList(add)) {
+    if (!out.some((existing) => existing.toLowerCase() === item.toLowerCase())) out.push(item);
+  }
+  return out.slice(-20);
+}
+
+function cleanTraits(value) {
+  const out = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [rawName, rawValue] of Object.entries(value)) {
+    const name = String(rawName || "").trim().toLowerCase().replace(/\s+/g, "_").slice(0, 30);
+    const number = Number(rawValue);
+    if (!/^[a-z0-9_]{2,30}$/.test(name) || !Number.isFinite(number)) continue;
+    out[name] = clamp(number, 0, 1);
+  }
+  return out;
+}
+
 function applyReply(state, parsed, now = new Date(), useForMemory = true) {
   const delta = parsed.delta || EMOTION_DELTA[parsed.emotion] || EMOTION_DELTA.NEUTRAL;
   state.mood.happiness = clamp(Number(state.mood.happiness || 0) + Number(delta.happiness || 0), 0, 100);
@@ -223,6 +259,34 @@ class TenantRuntime {
       },
       lastUpdated: this.state.lastUpdated
     };
+  }
+
+  async updatePersonality(payload = {}) {
+    const run = () => this._updatePersonality(payload);
+    this.queue = this.queue.then(run, run);
+    return this.queue;
+  }
+
+  async _updatePersonality(payload = {}) {
+    if (this.disposed) throw new Error("Runtime encerrado.");
+    const personality = this.state.personality;
+    personality.likes = mergeList(personality.likes, payload.likes, payload.removeLikes);
+    personality.dislikes = mergeList(personality.dislikes, payload.dislikes, payload.removeDislikes);
+
+    const traits = { ...personality.traits, ...cleanTraits(payload.traits) };
+    for (const name of cleanList(payload.removeTraits)) {
+      delete traits[name.toLowerCase().replace(/\s+/g, "_")];
+    }
+    personality.traits = Object.fromEntries(Object.entries(traits).slice(-12));
+
+    if (Array.isArray(payload.aspirations)) {
+      this.state.aspirations = cleanList(payload.aspirations, 10);
+    }
+    this.state.lastUpdated = new Date();
+    await this.store.saveState(this.state).catch((error) => {
+      console.error(`⚠️ Falha ao salvar personalidade do tenant ${this.userId}: ${error.message}`);
+    });
+    return this.snapshot();
   }
 
   async chat(message) {
@@ -353,6 +417,14 @@ function evictRuntimes(now = Date.now()) {
     entry.runtime.dispose().catch(() => {});
     runtimes.delete(id);
   }
+}
+
+export function tenantRuntimeStats() {
+  return {
+    active: runtimes.size,
+    max: MAX_RUNTIMES,
+    ttlMinutes: Math.round(TTL_MS / 60000)
+  };
 }
 
 const cleanupTimer = setInterval(() => evictRuntimes(), 5 * 60 * 1000);

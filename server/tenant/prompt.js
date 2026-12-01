@@ -19,8 +19,12 @@ export function buildTenantPrompt({ state, recent = [], message, accountName = "
   const name = state.name || "Luna";
   const mood = state.mood || {};
   const personality = state.personality || {};
-  const likes = (personality.likes || []).slice(0, 12);
-  const dislikes = (personality.dislikes || []).slice(0, 12);
+  const likes = (personality.likes || []).slice(-12);
+  const dislikes = (personality.dislikes || []).slice(-12);
+  const traits = Object.entries(personality.traits || {})
+    .slice(0, 12)
+    .map(([name, value]) => `${name}=${Math.round(Number(value) * 100)}%`)
+    .join(", ");
   const notes = (state.memoryNotes || []).slice(-8);
   const recentLines = recent.slice(-6).map((item) =>
     `- [${fmtDate(item.createdAt)}] usuário: "${String(item.user || "").slice(0, 120)}" → ${name}: "${String(item.bot || "").slice(0, 120)}"`
@@ -35,6 +39,7 @@ QUEM VOCÊ É:
 - Humor agora: felicidade ${Number(mood.happiness ?? 70)}/100 · estresse ${Number(mood.stress ?? 20)}/100 · energia ${Number(mood.energy ?? 80)}/100 · emoção ${mood.emotion || "NEUTRAL"}
 - Você gosta de: ${likes.join(", ") || "ainda está descobrindo"}
 - Você não gosta de: ${dislikes.join(", ") || "ainda está descobrindo"}
+- Seus traços: ${traits || "equilibrados"}
 - Sua voz: ${JSON.stringify(personality.voice || { style: "neutro", attitude: 1 })}
 ${personaPromptSection(persona)}
 ${voicePromptSection({ voice: personality.voice, mood })}

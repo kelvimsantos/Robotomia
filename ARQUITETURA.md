@@ -133,6 +133,49 @@ A página é `GET /app/chat`. Sem IA configurada ela responde em modo offline; s
 Mongo configurado a memória fica em RAM e a tela avisa. O limite padrão é 30
 mensagens por 5 minutos por conta (`TENANT_CHAT_MAX_PER_WINDOW`).
 
+### Personalidade editável
+
+A tela `/app` tem a seção **🎭 Personalidade**. Nela dá para adicionar gostos,
+desgostos e traços (curiosa, amigável, brincalhona, teimosa, calma, sarcástica)
+com intensidade de 0 a 100%. A alteração vale para a próxima conversa e fica no
+estado do tenant. A API é:
+
+```bash
+curl -b cookies.txt -X PUT http://localhost:3000/api/tenant/personality \
+  -H "Content-Type: application/json" \
+  -d '{"likes":["jazz"],"dislikes":["mentira"],"traits":{"curious":0.9}}'
+```
+
+Para remover: `{"removeLikes":["jazz"]}` ou `{"removeTraits":["curious"]}`.
+
+### Render free tier (512 MB)
+
+Medição local com o servidor já iniciado: **~101 MB RSS** e **~26 MB de heap**.
+Cada runtime de conta ativo ficou em torno de **1,2 MB** adicional. Com 10 contas
+ativas o RSS foi para **~94 MB** no processo de teste isolado (sem o servidor
+completo); a estimativa conservadora para o processo web é:
+
+```text
+RSS ≈ 110 MB + (contas ativas × 1,5 MB)
+```
+
+Recomendação para o plano gratuito do Render:
+
+```env
+NODE_OPTIONS=--max-old-space-size=384
+TENANT_RUNTIME_MAX=20
+TENANT_RUNTIME_TTL_MINUTES=15
+TENANT_AI_TIMEOUT_MS=15000
+TENANT_CHAT_MAX_PER_WINDOW=20
+```
+
+- mantenha o Mongo no Atlas gratuito, fora do Render;
+- `TENANT_RUNTIME_MAX=20` deixa o processo abaixo de ~150 MB e evita OOM;
+- `TENANT_RUNTIME_TTL_MINUTES=15` fecha conexões ociosas mais cedo;
+- retenção de 30/90 dias limita o crescimento do banco;
+- `GET /health` agora retorna `memory.rssMb`, `memory.heapUsedMb` e
+  `tenantRuntimes.active`, então dá para acompanhar o consumo real no Render.
+
 Como consultar a memória:
 
 ```bash

@@ -6,6 +6,7 @@ import {
   getTenantRuntime, disposeAllTenantRuntimes
 } from "../server/tenant/runtime.js";
 import { allowTenantChat, resetTenantChatLimit } from "../server/tenant/rateLimit.js";
+import { buildTenantPrompt } from "../server/tenant/prompt.js";
 
 process.env.APP_ENCRYPTION_KEY = "tenant-test-key";
 
@@ -113,6 +114,34 @@ test("tenant state and memory survive a runtime restart", async () => {
   assert.ok(second.snapshot().personality.likes.includes("jazz"));
   assert.equal(second.snapshot().memoryNotes.length, 1);
   assert.equal(await second.store.count(), 1);
+});
+
+test("personality can be edited manually and reaches the prompt", async () => {
+  const runtime = await getTenantRuntime({
+    user: { _id: "user-personality", name: "Bia" },
+    workspace: workspaceFor({ name: "Luna", uri: tenantUri("tenant_personality") })
+  });
+  let state = await runtime.updatePersonality({
+    likes: ["jazz"],
+    dislikes: ["mentira"],
+    traits: { curious: 0.9 }
+  });
+  assert.ok(state.personality.likes.includes("jazz"));
+  assert.ok(state.personality.dislikes.includes("mentira"));
+  assert.equal(state.personality.traits.curious, 0.9);
+
+  const { prompt } = buildTenantPrompt({
+    state: runtime.state,
+    recent: [],
+    message: "oi",
+    accountName: "Bia"
+  });
+  assert.match(prompt, /jazz/);
+  assert.match(prompt, /curious=90%/);
+
+  state = await runtime.updatePersonality({ removeLikes: ["jazz"], removeTraits: ["curious"] });
+  assert.equal(state.personality.likes.includes("jazz"), false);
+  assert.equal(state.personality.traits.curious, undefined);
 });
 
 test("consent off does not persist conversations or learn preferences", async () => {

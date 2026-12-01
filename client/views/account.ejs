@@ -55,6 +55,53 @@
       <section class="card">
         <div class="cardHead">
           <div>
+            <h2>🎭 Personalidade</h2>
+            <p class="muted">Adicione um gosto, desgosto ou traço e veja o efeito na próxima conversa.</p>
+          </div>
+        </div>
+        <div class="form">
+          <div class="formRow">
+            <label>Novo gosto
+              <input id="newLike" maxlength="80" placeholder="ex.: jazz, filmes antigos, chuva" />
+            </label>
+            <button class="primary" type="button" onclick="addPreference('like')">Adicionar gosto</button>
+          </div>
+          <div class="formRow">
+            <label>Novo desgosto
+              <input id="newDislike" maxlength="80" placeholder="ex.: barulho, mentira, pressa" />
+            </label>
+            <button type="button" onclick="addPreference('dislike')">Adicionar desgosto</button>
+          </div>
+          <div class="formRow">
+            <label>Traço
+              <select id="traitName">
+                <option value="curious">Curiosa</option>
+                <option value="friendly">Amigável</option>
+                <option value="playful">Brincalhona</option>
+                <option value="stubborn">Teimosa</option>
+                <option value="calm">Calma</option>
+                <option value="sarcastic">Sarcástica</option>
+              </select>
+            </label>
+            <label>Intensidade <span id="traitValueLabel">80%</span>
+              <input id="traitValue" type="range" min="0" max="1" step="0.05" value="0.8" oninput="document.getElementById('traitValueLabel').textContent = Math.round(this.value * 100) + '%'" />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" onclick="saveTrait()">Aplicar traço</button>
+          </div>
+          <div id="personalityStatus" class="inlineStatus"></div>
+          <div class="personalityGrid">
+            <div><strong>❤️ Gosta</strong><div id="likesList" class="chipList">—</div></div>
+            <div><strong>💔 Não gosta</strong><div id="dislikesList" class="chipList">—</div></div>
+            <div><strong>🎛️ Traços</strong><div id="traitsList" class="chipList">—</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="cardHead">
+          <div>
             <h2>🧠 Cérebro de IA</h2>
             <p class="muted">Use a chave da sua conta. Ela nunca volta completa para a tela.</p>
           </div>
@@ -157,7 +204,7 @@
       </section>
     <% } %>
 
-    <p class="muted smallNote">O chat isolado por conta será ativado na próxima fase. Esta tela já guarda e testa as credenciais da sua instância.</p>
+    <p class="muted smallNote">Use <a href="/app/chat">/app/chat</a> para conversar com a sua Luna. Ajustes de personalidade valem para a próxima mensagem.</p>
   </main>
 
   <script src="/account.js" defer></script>

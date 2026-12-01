@@ -44,11 +44,9 @@ function setBusy(formId, busy) {
 }
 
 async function api(url, method, body) {
-  const response = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body || {})
-  });
+  const options = { method, headers: { "Content-Type": "application/json" } };
+  if (method !== "GET" && method !== "HEAD") options.body = JSON.stringify(body || {});
+  const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   return data;
@@ -176,3 +174,120 @@ window.changePassword = async function changePassword() {
     setBusy("passwordForm", false);
   }
 };
+
+function renderChips(id, items, kind) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = "";
+  if (!items.length) {
+    el.textContent = "—";
+    return;
+  }
+  for (const item of items) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = item;
+    if (kind) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Remover";
+      remove.onclick = () => removePreference(kind, item);
+      chip.appendChild(remove);
+    }
+    el.appendChild(chip);
+  }
+}
+
+function renderPersonality(state) {
+  const personality = state?.personality || {};
+  renderChips("likesList", personality.likes || [], "like");
+  renderChips("dislikesList", personality.dislikes || [], "dislike");
+  const traits = document.getElementById("traitsList");
+  if (!traits) return;
+  traits.innerHTML = "";
+  const entries = Object.entries(personality.traits || {});
+  if (!entries.length) {
+    traits.textContent = "—";
+    return;
+  }
+  for (const [name, value] of entries) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = `${name} ${Math.round(Number(value) * 100)}%`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "Remover traço";
+    remove.onclick = () => removeTrait(name);
+    chip.appendChild(remove);
+    traits.appendChild(chip);
+  }
+}
+
+async function loadPersonality() {
+  if (!document.getElementById("likesList")) return;
+  try {
+    const data = await api("/api/tenant/state", "GET");
+    renderPersonality(data.state);
+  } catch (error) {
+    setStatus("personalityStatus", "Não consegui carregar a personalidade agora.", "error");
+  }
+}
+
+window.addPreference = async function addPreference(kind) {
+  const input = document.getElementById(kind === "like" ? "newLike" : "newDislike");
+  const text = String(input?.value || "").trim();
+  if (!text) {
+    setStatus("personalityStatus", "Escreva algo antes de adicionar.", "error");
+    return;
+  }
+  setStatus("personalityStatus", "Salvando...");
+  try {
+    const body = kind === "like" ? { likes: [text] } : { dislikes: [text] };
+    const data = await api("/api/tenant/personality", "PUT", body);
+    renderPersonality(data.state);
+    input.value = "";
+    setStatus("personalityStatus", kind === "like" ? "Gosto adicionado." : "Desgosto adicionado.", "ok");
+  } catch (error) {
+    setStatus("personalityStatus", error.message, "error");
+  }
+};
+
+window.removePreference = async function removePreference(kind, item) {
+  setStatus("personalityStatus", "Removendo...");
+  try {
+    const body = kind === "like" ? { removeLikes: [item] } : { removeDislikes: [item] };
+    const data = await api("/api/tenant/personality", "PUT", body);
+    renderPersonality(data.state);
+    setStatus("personalityStatus", "Removido.", "ok");
+  } catch (error) {
+    setStatus("personalityStatus", error.message, "error");
+  }
+};
+
+window.saveTrait = async function saveTrait() {
+  const name = value("traitName");
+  const number = Number(value("traitValue"));
+  setStatus("personalityStatus", "Aplicando traço...");
+  try {
+    const data = await api("/api/tenant/personality", "PUT", { traits: { [name]: number } });
+    renderPersonality(data.state);
+    setStatus("personalityStatus", `Traço ${name} atualizado para ${Math.round(number * 100)}%.`, "ok");
+  } catch (error) {
+    setStatus("personalityStatus", error.message, "error");
+  }
+};
+
+async function removeTrait(name) {
+  setStatus("personalityStatus", "Removendo traço...");
+  try {
+    const data = await api("/api/tenant/personality", "PUT", { removeTraits: [name] });
+    renderPersonality(data.state);
+    setStatus("personalityStatus", "Traço removido.", "ok");
+  } catch (error) {
+    setStatus("personalityStatus", error.message, "error");
+  }
+}
+
+loadPersonality();

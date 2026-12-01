@@ -97,6 +97,7 @@ test("registers, requires e-mail confirmation and opens the instance", async () 
   assert.match(page.text, /Sua instância/);
   assert.match(page.text, /Cérebro de IA/);
   assert.match(page.text, /Banco Mongo/);
+  assert.match(page.text, /Personalidade/);
 
   const me = await agent.get("/api/auth/me");
   assert.equal(me.status, 200);
@@ -232,6 +233,19 @@ test("tenant chat uses the account workspace and exposes its isolated state", as
     assert.equal(state.body.mongoConfigured, true);
     assert.ok(state.body.state.personality.likes.includes("conversar"));
     assert.equal(state.body.state.memoryNotes.length, 1);
+
+    const personality = await agent.put("/api/tenant/personality").send({
+      likes: ["jazz"],
+      dislikes: ["mentira"],
+      traits: { curious: 0.9 }
+    });
+    assert.equal(personality.status, 200);
+    assert.ok(personality.body.state.personality.likes.includes("jazz"));
+    assert.equal(personality.body.state.personality.traits.curious, 0.9);
+
+    const updated = await agent.get("/api/tenant/state");
+    assert.equal(updated.status, 200);
+    assert.ok(updated.body.state.personality.dislikes.includes("mentira"));
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -210,3 +210,36 @@ button:disabled { opacity: 0.55; cursor: wait; }
 @media (max-width: 420px) {
   .gateLinks { grid-template-columns: 1fr; }
 }
+
+.personalityGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 4px;
+}
+.chipList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 0.78rem;
+}
+.chip button {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.chip button:hover { color: var(--error); }
+@media (max-width: 720px) {
+  .personalityGrid { grid-template-columns: 1fr; }
+}
+.formRow > button { align-self: end; }

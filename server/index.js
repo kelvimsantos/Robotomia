@@ -30,6 +30,7 @@ import { transcribeAudio } from "./ai/transcription.js";
 import {
   isGateOpen, renderGate, handleGateLogin, handleGateLogout
 } from "./gate.js";
+import { tenantRuntimeStats } from "./tenant/runtime.js";
 import {
   parseBodyUpload, saveBodyModel, getBodyMeta, getBodyFile,
   deleteBodyModel, setBodyAnimation, bodyMime, BODY_ANIMATIONS
@@ -470,9 +471,17 @@ Responda em texto puro (sem JSON), em 1 a 3 frases, mantendo a voz e a atitude.`
 
     // Rota de saúde
     app.get("/health", (req, res) => {
-      res.json({ 
+      const memory = process.memoryUsage();
+      res.json({
         status: "healthy",
         memoryCount: episodicMemory.temporaryMemories?.length || 0,
+        memory: {
+          rssMb: Math.round(memory.rss / 1048576),
+          heapUsedMb: Math.round(memory.heapUsed / 1048576),
+          heapTotalMb: Math.round(memory.heapTotal / 1048576)
+        },
+        tenantRuntimes: tenantRuntimeStats(),
+        uptimeSeconds: Math.round(process.uptime()),
         timestamp: new Date().toISOString()
       });
     });
