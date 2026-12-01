@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conversar · <%= workspace?.name || "Minha Luna" %></title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/tenant.css" />
+</head>
+<body class="accountPage tenantPage"
+      data-ai-configured="<%= workspace?.ai?.configured ? '1' : '0' %>"
+      data-mongo-configured="<%= workspace?.mongo?.configured ? '1' : '0' %>">
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app">⚙️ Instância</a>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="tenantShell">
+    <section class="tenantTop">
+      <div>
+        <span class="eyebrow">Conversa isolada da sua conta</span>
+        <h1><%= workspace?.name || "Sua Luna" %></h1>
+        <p class="muted">Esta Luna usa a IA e o Mongo configurados em <a href="/app">/app</a>. O estado, a memória e a personalidade ficam separados das outras contas.</p>
+      </div>
+    </section>
+
+    <% if (workspace && !workspace.ai.configured) { %>
+      <div class="alert alertError">IA ainda não configurada. <a href="/app">Configure a chave em /app</a> para conversar de verdade.</div>
+    <% } %>
+    <% if (workspace && !workspace.mongo.configured) { %>
+      <div class="alert">Mongo da conta não configurado: a memória desta conversa fica só em RAM até você conectar em <a href="/app">/app</a>.</div>
+    <% } %>
+    <% if (typeof error !== "undefined" && error) { %>
+      <div class="alert alertError"><%= error %></div>
+    <% } %>
+
+    <section class="tenantChatCard">
+      <div id="tenantChatLog" class="chatLog" aria-live="polite"></div>
+      <form id="tenantChatForm" class="tenantForm">
+        <input id="tenantMessage" name="message" type="text" maxlength="2000" autocomplete="off"
+               placeholder="Fala comigo..." aria-label="Mensagem" required />
+        <button id="tenantSend" class="primary" type="submit">Enviar</button>
+      </form>
+      <div id="tenantStatus" class="inlineStatus"></div>
+    </section>
+  </main>
+  <script src="/tenant.js" defer></script>
+</body>
+</html>

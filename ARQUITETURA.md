@@ -88,8 +88,10 @@ Implementado:
   envia um link de 30 minutos e encerra as sessões antigas. A página `/app` mostra
   a instância do usuário com cérebro de IA, URI do Mongo e consentimentos. As
   credenciais são criptografadas com AES-256-GCM (`APP_ENCRYPTION_KEY`) e nunca
-  voltam completas para o front. O chat isolado por conta ainda é fase 2; hoje a
-  tela guarda e testa as credenciais.
+  voltam completas para o front. O chat isolado por conta está em `/app/chat`:
+  cada conta tem um runtime próprio (`server/tenant/`) com estado, humor,
+  personalidade, memória, conexão Mongo e cliente de IA separados. O chat em `/`
+  continua single-tenant por compatibilidade; ele só deixa de ser o único cérebro.
 
 Pendente (ordem sugerida):
 
@@ -106,11 +108,23 @@ Pendente (ordem sugerida):
    Para modelos maiores, migrar o binário para GridFS;
 5. **calibrar a direção de animação**: a IA já escolhe o campo e o classificador é
    fallback; ajustar vocabulário/limiares com o uso real (ironia, contexto e gírias);
-6. **isolar o runtime por conta**: `/app` já guarda as credenciais, mas o chat em
-   `/` ainda é single-tenant; a fase 2 deve carregar `RobotState`, emoção, memória,
-   personalidade e clientes Mongo/IA por usuário;
+6. **memória de longo prazo do tenant**: o runtime já guarda interações e notas
+   marcantes no Mongo do usuário; falta resumo diário, recall por tag e consolidação
+   de memórias contraditórias dentro de cada conta;
 7. **endurecer a conta**: CSRF nas mutações, rate limit distribuído (Redis) e
    confirmação de e-mail obrigatória em produção.
+
+Chat isolado da conta (cookie de sessão do `/login`):
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/tenant/chat \
+  -H "Content-Type: application/json" -d '{"message":"oi, Luna"}'
+curl -b cookies.txt http://localhost:3000/api/tenant/state
+```
+
+A página é `GET /app/chat`. Sem IA configurada ela responde em modo offline; sem
+Mongo configurado a memória fica em RAM e a tela avisa. O limite padrão é 30
+mensagens por 5 minutos por conta (`TENANT_CHAT_MAX_PER_WINDOW`).
 
 Como consultar a memória:
 

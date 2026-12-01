@@ -166,3 +166,21 @@ button:disabled { opacity: 0.55; cursor: wait; }
   .statusGrid, .formRow { grid-template-columns: 1fr; }
   .heroCard, .card { padding: 18px; }
 }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #111c31;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.button:hover { border-color: var(--accent); text-decoration: none; }
+.button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #020617; }
+.button.primary:hover { filter: brightness(1.08); }
+.button.ghost { background: transparent; }

@@ -10,6 +10,7 @@ import { createAccountRouter } from "../server/account/routes.js";
 import { AccountUser, Workspace, AccountSession } from "../server/account/models.js";
 import { decryptSecret } from "../server/account/crypto.js";
 import { outbox } from "../server/account/mailer.js";
+import { disposeAllTenantRuntimes } from "../server/tenant/runtime.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mongo;
@@ -39,6 +40,7 @@ beforeEach(async () => {
 });
 
 after(async () => {
+  await disposeAllTenantRuntimes();
   await mongoose.disconnect();
   await mongo.stop();
 });
@@ -179,6 +181,60 @@ test("rejects duplicate accounts and protects the account API", async () => {
 
   const anonymous = await request(app).get("/api/account");
   assert.equal(anonymous.status, 401);
+});
+
+test("tenant chat uses the account workspace and exposes its isolated state", async () => {
+  const agent = request.agent(app);
+  await registerVerified(agent, "tenant-chat@example.com");
+
+  const ai = await agent.put("/api/account/ai").send({
+    provider: "groq",
+    model: "openai/gpt-oss-120b",
+    apiKey: "gsk_tenant_chat"
+  });
+  assert.equal(ai.status, 200);
+
+  const tenantDb = `${mongo.getUri().replace(/\/$/, "")}/tenant_route_chat`;
+  const mongoRes = await agent.put("/api/account/mongo").send({ uri: tenantDb });
+  assert.equal(mongoRes.status, 200);
+
+  const page = await agent.get("/app/chat");
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Conversa isolada/);
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            reply: "oi, eu sou sua luna",
+            emotion: "JOY",
+            delta: { happiness: 3, stress: -1, energy: 1 },
+            memoryNote: "primeira conversa",
+            preference: { type: "like", value: "conversar" }
+          })
+        }
+      }]
+    })
+  });
+  try {
+    const chat = await agent.post("/api/tenant/chat").send({ message: "oi" });
+    assert.equal(chat.status, 200);
+    assert.equal(chat.body.reply, "oi, eu sou sua luna");
+    assert.equal(chat.body.persistent, true);
+    assert.equal(chat.body.offline, false);
+
+    const state = await agent.get("/api/tenant/state");
+    assert.equal(state.status, 200);
+    assert.equal(state.body.aiConfigured, true);
+    assert.equal(state.body.mongoConfigured, true);
+    assert.ok(state.body.state.personality.likes.includes("conversar"));
+    assert.equal(state.body.state.memoryNotes.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("resets the password with an e-mail link and invalidates old sessions", async () => {

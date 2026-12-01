@@ -13,6 +13,8 @@ import {
 import { testAiConfig } from "./aiTest.js";
 import { testMongoUri } from "./mongoTest.js";
 import { sendMail } from "./mailer.js";
+import { getTenantRuntime, invalidateTenantRuntime } from "../tenant/runtime.js";
+import { allowTenantChat } from "../tenant/rateLimit.js";
 
 const SESSION_COOKIE = "luna_session";
 const SESSION_DAYS = 30;
@@ -156,8 +158,8 @@ function requireDb(req, res, next) {
   return res.status(503).send("Banco da plataforma indisponível. Tente novamente em instantes.");
 }
 
-function tooManyAttempts(req, max = 20, windowMs = 15 * 60 * 1000) {
-  const key = String(req.ip || req.headers["x-forwarded-for"] || "local");
+function tooManyAttempts(req, max = 20, windowMs = 15 * 60 * 1000, scope = "general") {
+  const key = `${scope}:${String(req.ip || req.headers["x-forwarded-for"] || "local")}`;
   const now = Date.now();
   const entry = loginAttempts.get(key);
   if (!entry || now - entry.startedAt > windowMs) {
@@ -172,6 +174,14 @@ function safeMessage(error, fallback = "Não foi possível concluir a operação
   return String(error?.message || fallback).slice(0, 180);
 }
 
+function isWorkspaceAiConfigured(workspace) {
+  const ai = workspace?.ai || {};
+  if (!ai.model) return false;
+  if (ai.provider === "ollama") return true;
+  if (ai.provider === "openai-compatible") return Boolean(ai.baseUrl);
+  return Boolean(ai.keyEncrypted);
+}
+
 function publicWorkspace(workspace) {
   if (!workspace) return null;
   const ai = workspace.ai || {};
@@ -183,7 +193,7 @@ function publicWorkspace(workspace) {
       model: ai.model || "",
       baseUrl: ai.baseUrl || "",
       keyLast4: ai.keyLast4 || "",
-      configured: Boolean(ai.keyEncrypted),
+      configured: isWorkspaceAiConfigured(workspace),
       status: ai.status || "empty",
       lastCheckedAt: ai.lastCheckedAt || null,
       lastError: ai.lastError || ""
@@ -218,7 +228,7 @@ export function createAccountRouter() {
   });
 
   router.post("/register", requireDb, async (req, res) => {
-    if (tooManyAttempts(req, 10)) {
+    if (tooManyAttempts(req, 10, undefined, "register")) {
       return res.status(429).render("register", { error: "Muitas tentativas. Aguarde alguns minutos.", values: req.body || {} });
     }
     const body = req.body || {};
@@ -260,7 +270,7 @@ export function createAccountRouter() {
   });
 
   router.post("/login", requireDb, async (req, res) => {
-    if (tooManyAttempts(req, 20)) {
+    if (tooManyAttempts(req, 20, undefined, "login")) {
       return res.status(429).render("login", { error: "Muitas tentativas. Aguarde alguns minutos.", notice: "", values: req.body || {} });
     }
     const body = req.body || {};
@@ -302,7 +312,7 @@ export function createAccountRouter() {
   });
 
   router.post("/verify", requireDb, async (req, res) => {
-    if (tooManyAttempts(req, 20)) {
+    if (tooManyAttempts(req, 20, undefined, "verify")) {
       return res.status(429).render("verify", { email: req.body?.email || "", sent: "", notice: "", error: "Muitas tentativas. Aguarde alguns minutos." });
     }
     const body = req.body || {};
@@ -439,6 +449,64 @@ export function createAccountRouter() {
     }
   });
 
+  router.get("/app/chat", requireAuth, requireVerified, async (req, res) => {
+    try {
+      const workspace = await ensureWorkspace(req.account.user);
+      res.render("tenant-chat", {
+        account: req.account.user,
+        workspace: publicWorkspace(workspace)
+      });
+    } catch (error) {
+      res.status(500).render("tenant-chat", {
+        account: req.account.user,
+        workspace: null,
+        error: safeMessage(error)
+      });
+    }
+  });
+
+  router.post("/api/tenant/chat", requireAuth, requireVerified, requireDb, async (req, res) => {
+    const message = String(req.body?.message || "").trim().slice(0, 2000);
+    if (!message) {
+      return res.status(400).json({ success: false, error: "Diga alguma coisa." });
+    }
+    if (!allowTenantChat(req.account.user._id)) {
+      return res.status(429).json({
+        success: false,
+        error: "Muitas mensagens em pouco tempo. Respira e tenta de novo em alguns minutos.",
+        reply: "Calma, tô sem fôlego. Tenta de novo daqui a pouco."
+      });
+    }
+    try {
+      const workspace = await ensureWorkspace(req.account.user);
+      const runtime = await getTenantRuntime({ user: req.account.user, workspace });
+      const result = await runtime.chat(message);
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("❌ Erro no chat do tenant:", error.message);
+      res.status(500).json({
+        success: false,
+        error: "Não consegui responder agora. Tenta de novo.",
+        reply: "Deu ruim aqui. Tenta de novo em alguns segundos."
+      });
+    }
+  });
+
+  router.get("/api/tenant/state", requireAuth, requireVerified, requireDb, async (req, res) => {
+    try {
+      const workspace = await ensureWorkspace(req.account.user);
+      const runtime = await getTenantRuntime({ user: req.account.user, workspace });
+      res.json({
+        success: true,
+        state: runtime.snapshot(),
+        aiConfigured: isWorkspaceAiConfigured(workspace),
+        mongoConfigured: Boolean(workspace.mongo?.uriEncrypted)
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: safeMessage(error) });
+    }
+  });
+
   router.get("/api/auth/me", requireAuth, (req, res) => {
     res.json({
       success: true,
@@ -475,6 +543,7 @@ export function createAccountRouter() {
       workspace.ai.status = "saved";
       workspace.ai.lastError = "";
       await workspace.save();
+      await invalidateTenantRuntime(req.account.user._id);
       res.json({ success: true, workspace: publicWorkspace(workspace) });
     } catch (error) {
       res.status(400).json({ success: false, error: safeMessage(error) });
@@ -494,6 +563,7 @@ export function createAccountRouter() {
       workspace.mongo.status = "saved";
       workspace.mongo.lastError = "";
       await workspace.save();
+      await invalidateTenantRuntime(req.account.user._id);
       res.json({ success: true, workspace: publicWorkspace(workspace) });
     } catch (error) {
       res.status(400).json({ success: false, error: safeMessage(error) });
@@ -523,6 +593,7 @@ export function createAccountRouter() {
       workspace.ai.lastCheckedAt = new Date();
       workspace.ai.lastError = "";
       await workspace.save();
+      await invalidateTenantRuntime(req.account.user._id);
       res.json({ success: true, result, workspace: publicWorkspace(workspace) });
     } catch (error) {
       await markAiError(req.account.user._id, error);
@@ -544,6 +615,7 @@ export function createAccountRouter() {
       workspace.mongo.lastCheckedAt = new Date();
       workspace.mongo.lastError = "";
       await workspace.save();
+      await invalidateTenantRuntime(req.account.user._id);
       res.json({ success: true, result, workspace: publicWorkspace(workspace) });
     } catch (error) {
       await markMongoError(req.account.user._id, error);
@@ -605,6 +677,7 @@ export function createAccountRouter() {
       workspace.consent.useForTraining = Boolean(body.useForTraining);
       workspace.consent.retentionDays = [30, 90, 365].includes(retention) ? retention : 30;
       await workspace.save();
+      await invalidateTenantRuntime(req.account.user._id);
       res.json({ success: true, workspace: publicWorkspace(workspace) });
     } catch (error) {
       res.status(400).json({ success: false, error: safeMessage(error) });
