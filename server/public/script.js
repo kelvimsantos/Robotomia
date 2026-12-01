@@ -792,6 +792,7 @@ async function loadSettingsPanel() {
       const pers = data.personality || {};
       renderChipList('settingsLikes', pers.likes);
       renderChipList('settingsDislikes', pers.dislikes);
+      applyVoiceProfile(data.voice || pers.voice);
     }
   } catch (e) {
     console.warn('⚠️ Preferências indisponíveis:', e.message);
@@ -810,6 +811,71 @@ async function loadSettingsPanel() {
   syncSettingsAppearance();
 }
 window.loadSettingsPanel = loadSettingsPanel;
+
+function applyVoiceProfile(voice) {
+  if (!voice) return;
+  selectOption(document.getElementById('voiceStyle'), voice.style || 'neutro');
+  selectOption(document.getElementById('voiceAttitude'), String(voice.attitude ?? 1));
+  const hint = document.getElementById('voiceHint');
+  if (hint) {
+    const effective = voice.effective ?? voice.attitude ?? 1;
+    const label = voice.effectiveLabel ? ` (${voice.effectiveLabel})` : '';
+    hint.textContent = `Atitude efetiva agora: ${effective}/3${label}. O humor atual pode subir ou baixar.`;
+  }
+}
+
+async function saveVoiceSettings() {
+  const style = document.getElementById('voiceStyle')?.value || 'neutro';
+  const attitude = Number(document.getElementById('voiceAttitude')?.value ?? 1);
+  settingsStatus('Salvando voz...');
+  try {
+    const res = await fetch('/api/profile/voice', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ style, attitude })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    applyVoiceProfile(data.voice);
+    settingsStatus(`Voz salva: ${data.voice.label} · atitude ${data.voice.attitude}/3.`);
+  } catch (e) {
+    settingsStatus(`Erro: ${e.message}`);
+  }
+}
+window.saveVoiceSettings = saveVoiceSettings;
+
+async function previewVoice() {
+  const style = document.getElementById('voiceStyle')?.value || 'neutro';
+  const attitude = Number(document.getElementById('voiceAttitude')?.value ?? 1);
+  const messageEl = document.getElementById('voiceTestMessage');
+  const message = messageEl ? messageEl.value.trim() : '';
+  const out = document.getElementById('voicePreview');
+  const btn = document.getElementById('voicePreviewBtn');
+  if (out) out.textContent = 'Testando...';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Testando...';
+  }
+  try {
+    const res = await fetch('/api/voice/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ style, attitude, message })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (out) out.textContent = data.preview || 'Sem resposta.';
+    applyVoiceProfile(data.voice);
+  } catch (e) {
+    if (out) out.textContent = `Erro: ${e.message}`;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Testar';
+    }
+  }
+}
+window.previewVoice = previewVoice;
 
 async function deleteMemoriesForDate() {
   const dateEl = document.getElementById('settingsMemoryDate');

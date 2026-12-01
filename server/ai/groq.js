@@ -1,7 +1,12 @@
 // server/ai/groq.js - CRIE ESTE ARQUIVO
 import { getIdentity } from "../core/robotState.js";
 
-export async function askGroq(prompt) {
+export async function askGroq(prompt, options = {}) {
+  const {
+    system,
+    temperature = 0.8,
+    maxTokens = 700
+  } = options;
   try {
     const apiKey = process.env.GROQ_API_KEY;
 
@@ -24,15 +29,15 @@ export async function askGroq(prompt) {
         messages: [
           {
             role: 'system',
-            content: `Você é ${myName}, um robô amigável, útil e com personalidade própria. Responda em português de forma natural e coerente com o seu humor e personalidade. SEMPRE responda em JSON válido com os campos pedidos no prompt.`
+            content: system || `Você é ${myName}, um robô com personalidade própria. Siga a voz, o registro e a atitude definidos no prompt. Responda em português natural e coerente com seu humor. SEMPRE responda em JSON válido com os campos pedidos no prompt.`
           },
           {
             role: 'user',
             content: prompt
           }
         ],
-        temperature: 0.8,
-        max_tokens: 700
+        temperature,
+        max_tokens: maxTokens
       })
     });
     

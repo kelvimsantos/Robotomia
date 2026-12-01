@@ -1,4 +1,5 @@
 import { selectPromoted, seedPreferencesFromLists } from "./preferences.js";
+import { normalizeVoice } from "./voiceStyle.js";
 
 export const robotState = {
   identity: {
@@ -24,6 +25,8 @@ export const robotState = {
     dislikes: ["ser ignorada", "silêncio longo"],
     aspirations: ["aprender", "conectar", "explorar"],
     knownTopics: [], // { topic, likeness (0-100), interactions }
+    // 🗣️ voz/registro regional + atitude base (0 educada … 3 explosiva)
+    voice: { style: "neutro", attitude: 1 },
     // ❤️ evidência de gostos/desgostos: { value, score, evidence, explicit, firstSeen, lastSeen }
     // começa com as preferências iniciais já semeadas (não somem no 1º aprendizado)
     preferences: seedPreferencesFromLists(
@@ -37,12 +40,13 @@ export const robotState = {
 };
 
 // 🧠 Restaura personalidade + aspirações desde o banco (Mongo)
-export function restoreRobotState({ traits, likes, dislikes, aspirations, knownTopics, preferences } = {}) {
+export function restoreRobotState({ traits, likes, dislikes, aspirations, knownTopics, preferences, voice } = {}) {
   if (traits) robotState.personality.traits = traits;
   if (likes) robotState.personality.likes = likes;
   if (dislikes) robotState.personality.dislikes = dislikes;
   if (aspirations) robotState.personality.aspirations = aspirations;
   if (knownTopics) robotState.personality.knownTopics = knownTopics;
+  if (voice) robotState.personality.voice = normalizeVoice(voice);
 
   // Preferências com evidência (novo). Bancos antigos só tinham listas:
   // semeia a partir delas para não perder o que já era gosto/desgosto.
@@ -64,6 +68,22 @@ export function restoreRobotState({ traits, likes, dislikes, aspirations, knownT
 // ❤️ Preferências com evidência (cópia defensiva)
 export function getPreferences() {
   return (robotState.personality.preferences || []).map((p) => ({ ...p }));
+}
+
+// 🗣️ Voz/atitude atual
+export function getVoice() {
+  return { ...robotState.personality.voice };
+}
+
+// 🗣️ Define voz/atitude (valida estilo e limita a atitude entre 0 e 3)
+export function setVoice({ style, attitude } = {}) {
+  robotState.personality.voice = normalizeVoice({
+    style: style ?? robotState.personality.voice.style,
+    attitude: attitude ?? robotState.personality.voice.attitude
+  });
+  robotState.lastUpdated = new Date();
+  console.log("🗣️ Voz atualizada:", robotState.personality.voice);
+  return getVoice();
 }
 
 // 🆔 Identidade (nome/persona) — o criador pode escolher quando quiser

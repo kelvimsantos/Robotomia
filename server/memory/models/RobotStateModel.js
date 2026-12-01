@@ -33,6 +33,11 @@ const RobotStateSchema = new mongoose.Schema(
         }],
         default: []
       },
+      // 🗣️ Voz/registro regional + atitude base (0 educada … 3 explosiva)
+      voice: {
+        style: { type: String, default: "neutro" },
+        attitude: { type: Number, default: 1 }
+      },
       // ❤️ Evidência de gostos/desgostos (score assinado + confiança)
       preferences: {
         type: [{

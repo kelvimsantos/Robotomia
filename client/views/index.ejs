@@ -88,7 +88,7 @@
   </div>
 
   <dialog id="bodyDialog">
-    <form id="bodyForm" class="bodyForm">
+    <form id="bodyForm" class="bodyForm" onsubmit="event.preventDefault()">
       <h2>⚙️ Ajustes da Luna</h2>
 
       <details class="settingsGroup" open>
@@ -108,6 +108,35 @@
           </select>
         </label>
         <p class="bodyNote">O modo e o estilo ficam salvos no navegador.</p>
+      </details>
+
+      <details class="settingsGroup">
+        <summary>🗣️ Voz e atitude</summary>
+        <label>Registro
+          <select id="voiceStyle">
+            <option value="neutro">Neutro</option>
+            <option value="interior">Interior / caipira</option>
+            <option value="periferia">Periferia / urbano</option>
+            <option value="alta-classe">Alta classe</option>
+            <option value="litoral">Litoral / praiano</option>
+          </select>
+        </label>
+        <label>Atitude base
+          <select id="voiceAttitude">
+            <option value="0">0 — Educada</option>
+            <option value="1">1 — Afiada</option>
+            <option value="2">2 — Rude</option>
+            <option value="3">3 — Explosiva</option>
+          </select>
+        </label>
+        <p class="bodyNote" id="voiceHint">O humor atual pode subir ou baixar a atitude.</p>
+        <div class="bodyActions">
+          <button type="button" onclick="saveVoiceSettings()">Salvar voz</button>
+          <button type="button" id="voicePreviewBtn" onclick="previewVoice()">Testar</button>
+        </div>
+        <input id="voiceTestMessage" placeholder="Mensagem de teste (opcional)" maxlength="300" />
+        <p id="voicePreview" class="voicePreview" aria-live="polite"></p>
+        <p class="bodyNote">Pode ser ácida e xingar conforme a atitude, mas sem slurs, ódio, ameaça ou humilhação.</p>
       </details>
 
       <details class="settingsGroup">

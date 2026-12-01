@@ -16,10 +16,14 @@ import { getEmotionState, regulateByElapsedTime, restoreEmotion } from "./core/e
 import { getPersonality } from "./core/personality.js";
 import { resolvePersona } from "./core/persona.js";
 import { chooseAnimation } from "./core/animationDirector.js";
+import {
+  voiceSummary, voicePromptSection, normalizeVoice, voicePreviewSample
+} from "./core/voiceStyle.js";
+import { askGroq } from "./ai/groq.js";
 import { importSketchfabModel } from "./core/sketchfab.js";
 import {
   getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName,
-  restoreRobotState, restoreExperience
+  restoreRobotState, restoreExperience, setVoice
 } from "./core/robotState.js";
 import { getRecentInteractions, clearWorkingMemory } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
@@ -118,6 +122,7 @@ const setupApp = async () => {
         topics: getKnownTopics().slice(0, 3).map((t) => t.topic)
       });
       const animation = chooseAnimation({ mood });
+      const voice = voiceSummary({ voice: getPersonality().voice, mood });
       res.json({
         success: true,
         identity: getIdentity(),
@@ -125,6 +130,7 @@ const setupApp = async () => {
         persona: { id: persona.id, label: persona.label },
         animation: animation.name,
         animationInfo: animation,
+        voice,
         personality: {
           ...pers,
           aspirations: getAspirations(),
@@ -169,10 +175,12 @@ const setupApp = async () => {
     // 🆔 Perfil: identidade (nome) + humor + personalidade + experiência
     app.get("/api/profile", (req, res) => {
       const pers = getPersonality();
+      const mood = regulateByElapsedTime();
       res.json({
         success: true,
         identity: getIdentity(),
-        mood: regulateByElapsedTime(),
+        mood,
+        voice: voiceSummary({ voice: pers.voice, mood }),
         personality: {
           ...pers,
           aspirations: getAspirations(),
@@ -197,12 +205,65 @@ const setupApp = async () => {
           dislikes: pers.dislikes,
           aspirations: pers.aspirations,
           knownTopics: pers.knownTopics,
-          preferences: pers.preferences
+          preferences: pers.preferences,
+          voice: pers.voice
         },
         experience: getExperience(),
         identity
       });
       res.json({ success: true, identity });
+    });
+
+    // 🗣️ Escolher voz/registro e atitude base (persistido no banco)
+    app.put("/api/profile/voice", async (req, res) => {
+      const voice = setVoice({ style: req.body?.style, attitude: req.body?.attitude });
+      const mood = getEmotionState();
+      const pers = getPersonality();
+      await saveRobotStateToDb({
+        emotionState: mood,
+        personality: {
+          traits: pers.traits,
+          likes: pers.likes,
+          dislikes: pers.dislikes,
+          aspirations: pers.aspirations,
+          knownTopics: pers.knownTopics,
+          preferences: pers.preferences,
+          voice: pers.voice
+        },
+        experience: getExperience(),
+        identity: getIdentity()
+      });
+      res.json({ success: true, voice: voiceSummary({ voice, mood }) });
+    });
+
+    // 🧪 Testa a voz sem salvar conversa, humor ou memória
+    app.post("/api/voice/preview", async (req, res) => {
+      try {
+        const voice = normalizeVoice({ style: req.body?.style, attitude: req.body?.attitude });
+        const mood = getEmotionState();
+        const name = getIdentity().name;
+        const message = String(req.body?.message || "Oi! Tudo bem? Me conta como você está.")
+          .trim()
+          .slice(0, 300);
+        const prompt = `Você é ${name}, um robô com personalidade própria.
+${voicePromptSection({ voice, mood })}
+
+USUÁRIO DISSE:
+"${message}"
+
+Responda em texto puro (sem JSON), em 1 a 3 frases, mantendo a voz e a atitude.`;
+        let preview = await askGroq(prompt, {
+          system: `Você é ${name}. Responda em texto puro, sem JSON, em português, mantendo a voz e a atitude pedidas.`,
+          temperature: 0.9,
+          maxTokens: 180
+        });
+        if (/modo offline/i.test(String(preview))) {
+          preview = voicePreviewSample({ voice, mood });
+        }
+        res.json({ success: true, preview, voice: voiceSummary({ voice, mood }) });
+      } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+      }
     });
 
     // 🗂️ Tipos de memória (catálogo da tabela de memórias com datas)
@@ -290,7 +351,8 @@ const setupApp = async () => {
             dislikes: ["ser ignorada", "silêncio longo"],
             aspirations: ["aprender", "conectar", "explorar"],
             knownTopics: [],
-            preferences: []
+            preferences: [],
+            voice: { style: "neutro", attitude: 1 }
           });
           restoreEmotion({
             happiness: 70,

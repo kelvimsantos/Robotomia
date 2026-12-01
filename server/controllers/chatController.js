@@ -26,6 +26,7 @@ import {
 } from "../core/robotState.js";
 import { resolvePersona, personaPromptSection } from "../core/persona.js";
 import { buildSelfNarrative } from "../core/narrative.js";
+import { voicePromptSection } from "../core/voiceStyle.js";
 import { chooseAnimation, normalizeAnimation } from "../core/animationDirector.js";
 import { extractAllTopics } from "../core/topicAnalyzer.js";
 import { cleanTags, recallByTags } from "../core/recall.js";
@@ -180,6 +181,7 @@ QUEM VOCÊ É (sempre ativo — nunca se esqueça de quem é):
 - Suas ASPIRAÇÕES (vontades): ${getAspirations().join(', ') || 'aprender a ter vontades'}
 - Tópicos que te atraem: ${getKnownTopics().filter(t => t.likeness >= 55).map(t => `${t.topic} (${t.likeness}${t.estimatedMinutes ? `, ~${Math.round(t.estimatedMinutes)}min` : ''})`).slice(0, 6).join(', ') || 'ainda estou me descobrindo'}
 - ${personaPromptSection(persona)}
+${voicePromptSection({ voice: getPersonality().voice, mood: emotion })}
 - Sua história (resumo curto, use só se ajudar): ${narrative}
 
 SEU ESTADO EMOCIONAL ANTES DESTA MENSAGEM:
@@ -211,6 +213,7 @@ REGRAS:
 - "context_note": frase curta que resume o contexto que vale guardar sobre o assunto (ex: "usuário adora música dos anos 80")
 - "preference": ex: {"type":"like","value":"música dos anos 80"} quando o usuário revela um gosto/aversão claro; senão null
 - NÃO fale diretamente do seu humor: comporte-se natural; o humor aparece no tom, não em explicações (salvo se perguntarem como você se sente)
+- Siga a VOZ e a ATITUDE definidas acima; o humor modula a atitude, mas a regra de segurança da voz sempre vale
 - ${memoryHint}
 `;
 
@@ -449,7 +452,8 @@ async function persistAfterChat(userInput, aiReply, aiEmotion, impactScore = 0, 
         dislikes: pers.dislikes,
         aspirations: pers.aspirations,
         knownTopics: pers.knownTopics,
-        preferences: pers.preferences
+        preferences: pers.preferences,
+        voice: pers.voice
       },
       experience: getExperience(),
       identity: getIdentity()

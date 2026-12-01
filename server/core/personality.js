@@ -11,6 +11,7 @@ export function getPersonality() {
     aspirations: [...robotState.personality.aspirations],
     knownTopics: getKnownTopics(),
     preferences: (robotState.personality.preferences || []).map((p) => ({ ...p })),
+    voice: { ...robotState.personality.voice },
     lastUpdated: robotState.lastUpdated
   };
 }

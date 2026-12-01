@@ -66,7 +66,15 @@ Implementado:
   dados com **apagar um dia** (`DELETE /api/memories/date/AAAA-MM-DD`) e **resetar
   tabelas** (`POST /api/memories/reset`). O reset limpa interações, contextos,
   importantes e resumos diários; com `includeState: true` também restaura humor,
-  personalidade, gostos e nome. O corpo 3D e o catálogo de tipos não são apagados.
+  personalidade, gostos e nome. O corpo 3D e o catálogo de tipos não são apagados;
+- **voz e atitude**: a personalidade tem um registro regional (`neutro`, `interior`,
+  `periferia`, `alta-classe`, `litoral`) e uma atitude base de 0 (educada) a 3
+  (explosiva). O humor atual sobe ou desaba a atitude efetiva: estresse alto/raiva
+  ou felicidade baixa aumentam; felicidade alta com estresse baixo diminuem. O
+  prompt recebe essa voz, então ela pode ser sarcástica, rude e xingar conforme o
+  nível — sempre sem slurs, ódio, ameaça ou humilhação de características pessoais.
+  A escolha fica em `personality.voice` no `RobotState` e pode ser testada sem
+  salvar conversa pelo botão **Testar** (`POST /api/voice/preview`).
 
 Pendente (ordem sugerida):
 
@@ -119,6 +127,18 @@ curl -X DELETE "http://localhost:3000/api/memories/date/2026-11-30"
 curl -X POST "http://localhost:3000/api/memories/reset" \
   -H "Content-Type: application/json" \
   -d '{"confirm":"RESETAR","includeState":true}'
+```
+
+Voz e atitude (a atitude base é 0–3; o humor modula na hora):
+
+```bash
+curl -X PUT "http://localhost:3000/api/profile/voice" \
+  -H "Content-Type: application/json" \
+  -d '{"style":"interior","attitude":2}'
+
+curl -X POST "http://localhost:3000/api/voice/preview" \
+  -H "Content-Type: application/json" \
+  -d '{"style":"litoral","attitude":2,"message":"Oi, tudo bem?"}'
 ```
 
 Importar do Sketchfab (precisa de `SKETCHFAB_API_TOKEN` no `.env`):
