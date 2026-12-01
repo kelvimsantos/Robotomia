@@ -137,13 +137,14 @@ mensagens por 5 minutos por conta (`TENANT_CHAT_MAX_PER_WINDOW`).
 
 A tela `/app` tem a seção **🎭 Personalidade**. Nela dá para adicionar gostos,
 desgostos e traços (curiosa, amigável, brincalhona, teimosa, calma, sarcástica)
-com intensidade de 0 a 100%. A alteração vale para a próxima conversa e fica no
-estado do tenant. A API é:
+com intensidade de 0 a 100%. Os campos de gosto/desgosto aceitam vários itens
+separados por vírgula e somam à lista existente, sem duplicar. A alteração vale
+para a próxima conversa e fica no estado do tenant. A API é:
 
 ```bash
 curl -b cookies.txt -X PUT http://localhost:3000/api/tenant/personality \
   -H "Content-Type: application/json" \
-  -d '{"likes":["jazz"],"dislikes":["mentira"],"traits":{"curious":0.9}}'
+  -d '{"likes":["jazz","cinema","chuva"],"dislikes":["mentira","barulho"],"traits":{"curious":0.9}}'
 ```
 
 Para remover: `{"removeLikes":["jazz"]}` ou `{"removeTraits":["curious"]}`.

@@ -235,17 +235,20 @@ test("tenant chat uses the account workspace and exposes its isolated state", as
     assert.equal(state.body.state.memoryNotes.length, 1);
 
     const personality = await agent.put("/api/tenant/personality").send({
-      likes: ["jazz"],
-      dislikes: ["mentira"],
+      likes: ["jazz", "cinema", "chuva"],
+      dislikes: ["mentira", "barulho"],
       traits: { curious: 0.9 }
     });
     assert.equal(personality.status, 200);
     assert.ok(personality.body.state.personality.likes.includes("jazz"));
+    assert.ok(personality.body.state.personality.likes.includes("cinema"));
+    assert.ok(personality.body.state.personality.likes.includes("chuva"));
     assert.equal(personality.body.state.personality.traits.curious, 0.9);
 
     const updated = await agent.get("/api/tenant/state");
     assert.equal(updated.status, 200);
     assert.ok(updated.body.state.personality.dislikes.includes("mentira"));
+    assert.ok(updated.body.state.personality.dislikes.includes("barulho"));
   } finally {
     globalThis.fetch = originalFetch;
   }

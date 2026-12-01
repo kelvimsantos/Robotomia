@@ -122,12 +122,16 @@ test("personality can be edited manually and reaches the prompt", async () => {
     workspace: workspaceFor({ name: "Luna", uri: tenantUri("tenant_personality") })
   });
   let state = await runtime.updatePersonality({
-    likes: ["jazz"],
-    dislikes: ["mentira"],
+    likes: ["jazz", "cinema", "chuva", "Jazz"],
+    dislikes: ["mentira", "barulho"],
     traits: { curious: 0.9 }
   });
   assert.ok(state.personality.likes.includes("jazz"));
+  assert.ok(state.personality.likes.includes("cinema"));
+  assert.ok(state.personality.likes.includes("chuva"));
+  assert.equal(state.personality.likes.filter((item) => item.toLowerCase() === "jazz").length, 1);
   assert.ok(state.personality.dislikes.includes("mentira"));
+  assert.ok(state.personality.dislikes.includes("barulho"));
   assert.equal(state.personality.traits.curious, 0.9);
 
   const { prompt } = buildTenantPrompt({

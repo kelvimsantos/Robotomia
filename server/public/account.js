@@ -235,20 +235,28 @@ async function loadPersonality() {
   }
 }
 
+function parseCommaList(text) {
+  return String(text || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 window.addPreference = async function addPreference(kind) {
   const input = document.getElementById(kind === "like" ? "newLike" : "newDislike");
-  const text = String(input?.value || "").trim();
-  if (!text) {
+  const items = parseCommaList(input?.value);
+  if (!items.length) {
     setStatus("personalityStatus", "Escreva algo antes de adicionar.", "error");
     return;
   }
   setStatus("personalityStatus", "Salvando...");
   try {
-    const body = kind === "like" ? { likes: [text] } : { dislikes: [text] };
+    const body = kind === "like" ? { likes: items } : { dislikes: items };
     const data = await api("/api/tenant/personality", "PUT", body);
     renderPersonality(data.state);
     input.value = "";
-    setStatus("personalityStatus", kind === "like" ? "Gosto adicionado." : "Desgosto adicionado.", "ok");
+    const label = kind === "like" ? "gosto" : "desgosto";
+    setStatus("personalityStatus", `${items.length} ${label}(s) adicionado(s).`, "ok");
   } catch (error) {
     setStatus("personalityStatus", error.message, "error");
   }
