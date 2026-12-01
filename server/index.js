@@ -8,16 +8,20 @@ import {
   loadRecentInteractionsFromDb, loadInteractionsByDate, markAsImportant,
   loadImportantMemoriesFromDb, loadContextMemoriesByTags, listMemoryTypes,
   seedMemoryTypes, saveRobotStateToDb, loadRobotStateFromDb,
-  searchDailyMemories, searchMemory
+  searchDailyMemories, searchMemory,
+  deleteMemoriesByDate, resetMemoryTables, resetRobotStateInDb
 } from "./memory/persistence.js";
 import { startDailySummaryWorker, summarizePendingDays } from "./memory/dailySummary.js";
-import { getEmotionState, regulateByElapsedTime } from "./core/emotion.js";
+import { getEmotionState, regulateByElapsedTime, restoreEmotion } from "./core/emotion.js";
 import { getPersonality } from "./core/personality.js";
 import { resolvePersona } from "./core/persona.js";
 import { chooseAnimation } from "./core/animationDirector.js";
 import { importSketchfabModel } from "./core/sketchfab.js";
-import { getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName } from "./core/robotState.js";
-import { getRecentInteractions } from "./memory/unifiedMemory.js";
+import {
+  getAspirations, getKnownTopics, getExperience, getIdentity, setRobotName,
+  restoreRobotState, restoreExperience
+} from "./core/robotState.js";
+import { getRecentInteractions, clearWorkingMemory } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
 import {
   parseBodyUpload, saveBodyModel, getBodyMeta, getBodyFile,
@@ -253,6 +257,57 @@ const setupApp = async () => {
         },
         ...result
       });
+    });
+
+    // 🗑️ Apaga tudo que pertence a um dia específico (interações, contextos, importantes e resumo)
+    app.delete("/api/memories/date/:date", async (req, res) => {
+      try {
+        const result = await deleteMemoriesByDate(req.params.date);
+        if (req.params.date === new Date().toISOString().slice(0, 10)) {
+          clearWorkingMemory();
+        }
+        res.json({ success: true, ...result });
+      } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+      }
+    });
+
+    // 🧨 Reset das tabelas de memória (opcionalmente inclui estado do robô)
+    app.post("/api/memories/reset", async (req, res) => {
+      if (req.body?.confirm !== "RESETAR") {
+        return res.status(400).json({ success: false, error: "Digite RESETAR para confirmar." });
+      }
+      try {
+        const includeState = req.body?.includeState === true;
+        const memories = await resetMemoryTables();
+        let state = null;
+
+        if (includeState) {
+          state = await resetRobotStateInDb();
+          restoreRobotState({
+            traits: { curious: 0.8, friendly: 0.7, stubborn: 0.3, playful: 0.6 },
+            likes: ["conversar", "aprender", "projetos"],
+            dislikes: ["ser ignorada", "silêncio longo"],
+            aspirations: ["aprender", "conectar", "explorar"],
+            knownTopics: [],
+            preferences: []
+          });
+          restoreEmotion({
+            happiness: 70,
+            stress: 20,
+            energy: 80,
+            emotion: "NEUTRAL",
+            lastUpdated: Date.now()
+          });
+          restoreExperience({});
+          setRobotName("Luna", "Você");
+        }
+
+        clearWorkingMemory();
+        res.json({ success: true, includeState, deleted: memories.deleted, state });
+      } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+      }
     });
 
     // 🧍 Corpo 3D: metadados do modelo ativo + animações disponíveis

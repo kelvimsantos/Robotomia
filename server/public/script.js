@@ -347,6 +347,7 @@ function applyFaceStyle(styleId) {
   const btn = document.getElementById('faceBtn');
   const label = FACE_STYLES.find((f) => f.id === valid).label;
   if (btn) btn.textContent = `🎨 Olhos: ${label}`;
+  selectOption(document.getElementById('settingsFaceStyle'), valid);
 
   try { localStorage.setItem('faceStyle', valid); } catch { /* modo privado */ }
 }
@@ -509,11 +510,28 @@ function setViewMode(mode) {
     localStorage.setItem(VIEW_MODE_KEY, next);
   } catch {}
 
+  syncSettingsAppearance();
   if (next === 'body' && window.Body3D && typeof window.Body3D.resize === 'function') {
     setTimeout(() => window.Body3D.resize(), 80);
   }
 }
 window.setViewMode = setViewMode;
+
+function selectOption(select, value) {
+  if (!select) return;
+  select.value = value;
+  const option = Array.from(select.options || []).find((item) => item.value === value);
+  if (option) option.selected = true;
+}
+
+function syncSettingsAppearance() {
+  const face = document.getElementById('faceView');
+  const faceBtn = document.getElementById('settingsFaceMode');
+  const bodyBtn = document.getElementById('settingsBodyMode');
+  selectOption(document.getElementById('settingsFaceStyle'), faceStyle);
+  if (faceBtn) faceBtn.classList.toggle('active', !(face && face.hidden));
+  if (bodyBtn) bodyBtn.classList.toggle('active', Boolean(face && face.hidden));
+}
 
 function applyAnimation(animation, info) {
   if (!animation) return;
@@ -608,6 +626,7 @@ window.openBodyDialog = function () {
   const dialog = document.getElementById('bodyDialog');
   if (!dialog) return;
   loadBodySettings();
+  loadSettingsPanel();
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
 };
@@ -741,6 +760,116 @@ window.importFromSketchfab = async function () {
     }
   }
 };
+
+function settingsStatus(message) {
+  const el = document.getElementById('settingsStatus');
+  if (el) el.textContent = message || '';
+}
+
+function renderSettingsMemories(days) {
+  const el = document.getElementById('settingsDailyMemories');
+  if (!el) return;
+  const list = Array.isArray(days) ? days : [];
+  el.textContent = '';
+  if (list.length === 0) {
+    el.textContent = 'Nenhuma memória ainda.';
+    return;
+  }
+  for (const day of list) {
+    const topics = Array.isArray(day.topics) && day.topics.length ? ` · ${day.topics.join(', ')}` : '';
+    el.appendChild(memoryItem(day.date || '', `${day.summary || 'dia de conversas'}${topics}`));
+  }
+}
+
+async function loadSettingsPanel() {
+  const dateEl = document.getElementById('settingsMemoryDate');
+  if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+
+  try {
+    const res = await fetch('/api/profile');
+    if (res.ok) {
+      const data = await res.json();
+      const pers = data.personality || {};
+      renderChipList('settingsLikes', pers.likes);
+      renderChipList('settingsDislikes', pers.dislikes);
+    }
+  } catch (e) {
+    console.warn('⚠️ Preferências indisponíveis:', e.message);
+  }
+
+  try {
+    const res = await fetch('/api/daily-memories?limit=7');
+    if (res.ok) {
+      const data = await res.json();
+      renderSettingsMemories(data.memories);
+    }
+  } catch (e) {
+    console.warn('⚠️ Memórias indisponíveis:', e.message);
+  }
+
+  syncSettingsAppearance();
+}
+window.loadSettingsPanel = loadSettingsPanel;
+
+async function deleteMemoriesForDate() {
+  const dateEl = document.getElementById('settingsMemoryDate');
+  const date = dateEl ? dateEl.value : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    settingsStatus('Escolha uma data para apagar.');
+    return;
+  }
+  if (typeof window.confirm === 'function' && !window.confirm(`Apagar todas as memórias de ${date}?`)) {
+    return;
+  }
+
+  settingsStatus('Apagando...');
+  try {
+    const res = await fetch(`/api/memories/date/${encodeURIComponent(date)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const d = data.deleted || {};
+    settingsStatus(`Apagado ${date}: ${d.interactions || 0} interações, ${d.contexts || 0} contextos, ${d.important || 0} importantes, ${d.daily || 0} resumo.`);
+    await loadSettingsPanel();
+    loadMemoryPanel();
+    loadCurrentState();
+  } catch (e) {
+    settingsStatus(`Erro: ${e.message}`);
+  }
+}
+window.deleteMemoriesForDate = deleteMemoriesForDate;
+
+async function resetAllMemoryTables() {
+  const includeState = Boolean(document.getElementById('resetIncludeState')?.checked);
+  if (typeof window.confirm === 'function' && !window.confirm('Isso apaga as tabelas de memória. Continuar?')) {
+    return;
+  }
+  const phrase = typeof window.prompt === 'function'
+    ? window.prompt('Digite RESETAR para confirmar o reset:')
+    : 'RESETAR';
+  if (phrase !== 'RESETAR') {
+    settingsStatus('Reset cancelado.');
+    return;
+  }
+
+  settingsStatus('Resetando...');
+  try {
+    const res = await fetch('/api/memories/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: 'RESETAR', includeState })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const d = data.deleted || {};
+    settingsStatus(`Reset concluído: ${d.interactions || 0} interações, ${d.contexts || 0} contextos, ${d.important || 0} importantes, ${d.daily || 0} resumo.${includeState ? ' Estado do robô restaurado.' : ''}`);
+    await loadSettingsPanel();
+    loadMemoryPanel();
+    loadCurrentState();
+  } catch (e) {
+    settingsStatus(`Erro: ${e.message}`);
+  }
+}
+window.resetAllMemoryTables = resetAllMemoryTables;
 
 window.removeBodyModel = async function () {
   if (typeof window.confirm === 'function' && !window.confirm('Remover o corpo 3D salvo?')) return;

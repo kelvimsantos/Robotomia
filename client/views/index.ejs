@@ -88,41 +88,92 @@
   </div>
 
   <dialog id="bodyDialog">
-    <form id="bodyForm" class="bodyForm" onsubmit="event.preventDefault(); uploadBodyModel();">
-      <h2>🧍 Corpo 3D</h2>
-      <label>Do disco (STL/GLB/GLTF — até 6 MB)
-        <input type="file" id="bodyFile" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary,model/gltf+json" />
-      </label>
+    <form id="bodyForm" class="bodyForm">
+      <h2>⚙️ Ajustes da Luna</h2>
 
-      <fieldset class="bodyImport">
-        <legend>🌐 Ou baixar do Sketchfab</legend>
-        <input id="sketchfabUrl" placeholder="https://sketchfab.com/3d-models/... ou UID" />
-        <button type="button" id="sketchfabBtn" onclick="importFromSketchfab()">Baixar do Sketchfab</button>
-        <p class="bodyNote">Só modelos com download liberado pelo autor. Requer SKETCHFAB_API_TOKEN no servidor.</p>
-      </fieldset>
-      <label>Nome
-        <input id="bodyName" maxlength="80" placeholder="meu-robô" />
-      </label>
-      <label>Animação
-        <select id="bodyAnimation">
-          <option value="normal">Normal (idle)</option>
-          <option value="feliz">Feliz</option>
-          <option value="triste">Triste</option>
-          <option value="andando">Andando</option>
-          <option value="brincando">Brincando</option>
-        </select>
-      </label>
-      <label class="bodyCheck">
-        <input type="checkbox" id="bodyAutoAnimation" checked />
-        Seguir a IA automaticamente (pergunta + resposta + humor)
-      </label>
+      <details class="settingsGroup" open>
+        <summary>👁️ Aparência</summary>
+        <div class="settingsRow">
+          <span>Mostrar:</span>
+          <button type="button" id="settingsFaceMode" onclick="setViewMode('face')">👁️ Rosto 2D</button>
+          <button type="button" id="settingsBodyMode" onclick="setViewMode('body')">🧍 Corpo 3D</button>
+        </div>
+        <label>Estilo dos olhos
+          <select id="settingsFaceStyle" onchange="applyFaceStyle(this.value)">
+            <option value="classic">Clássico</option>
+            <option value="anime">Anime</option>
+            <option value="pixel">Pixel</option>
+            <option value="visor">Visor</option>
+            <option value="sleepy">Sono</option>
+          </select>
+        </label>
+        <p class="bodyNote">O modo e o estilo ficam salvos no navegador.</p>
+      </details>
+
+      <details class="settingsGroup">
+        <summary>❤️ Gosta e não gosta</summary>
+        <div class="memRow"><strong>❤️ Gosta:</strong> <span id="settingsLikes" class="chipList">—</span></div>
+        <div class="memRow"><strong>💔 Não gosta:</strong> <span id="settingsDislikes" class="chipList">—</span></div>
+        <button type="button" onclick="loadSettingsPanel()">Atualizar</button>
+      </details>
+
+      <details class="settingsGroup">
+        <summary>🧠 Memórias</summary>
+        <div id="settingsDailyMemories" class="memList">—</div>
+        <div class="memSearch">
+          <input type="date" id="settingsMemoryDate" />
+          <button type="button" onclick="deleteMemoriesForDate()">Apagar dia</button>
+        </div>
+        <div class="dangerZone">
+          <label class="bodyCheck">
+            <input type="checkbox" id="resetIncludeState" />
+            Incluir humor, personalidade, gostos e nome
+          </label>
+          <button type="button" class="danger" onclick="resetAllMemoryTables()">Resetar todas as tabelas</button>
+        </div>
+        <p class="bodyNote">“Apagar dia” remove interações, contextos, importantes e resumo daquela data. Gostos agregados não são recalculados; para limpá-los, use o reset com “Incluir humor, personalidade, gostos e nome”. O corpo 3D e o catálogo de tipos ficam.</p>
+      </details>
+
+      <details class="settingsGroup">
+        <summary>🧍 Corpo 3D</summary>
+        <label>Do disco (STL/GLB/GLTF — até 6 MB)
+          <input type="file" id="bodyFile" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary,model/gltf+json" />
+        </label>
+
+        <fieldset class="bodyImport">
+          <legend>🌐 Ou baixar do Sketchfab</legend>
+          <input id="sketchfabUrl" placeholder="https://sketchfab.com/3d-models/... ou UID" />
+          <button type="button" id="sketchfabBtn" onclick="importFromSketchfab()">Baixar do Sketchfab</button>
+          <p class="bodyNote">Só modelos com download liberado pelo autor. Requer SKETCHFAB_API_TOKEN no servidor.</p>
+        </fieldset>
+        <label>Nome
+          <input id="bodyName" maxlength="80" placeholder="meu-robô" />
+        </label>
+        <label>Animação
+          <select id="bodyAnimation">
+            <option value="normal">Normal (idle)</option>
+            <option value="feliz">Feliz</option>
+            <option value="triste">Triste</option>
+            <option value="andando">Andando</option>
+            <option value="brincando">Brincando</option>
+          </select>
+        </label>
+        <label class="bodyCheck">
+          <input type="checkbox" id="bodyAutoAnimation" checked />
+          Seguir a IA automaticamente (pergunta + resposta + humor)
+        </label>
+        <div class="bodyActions">
+          <button type="button" id="bodySaveBtn" onclick="uploadBodyModel()">Salvar</button>
+          <button type="button" onclick="removeBodyModel()">Remover</button>
+        </div>
+        <p class="bodyNote">STL não traz animação: normal/feliz/triste/andando/brincando são procedurais. GLB/GLTF com clipes toca o clipe 0 por padrão.</p>
+      </details>
+
+      <p id="bodyDialogStatus" class="bodyStatus" aria-live="polite"></p>
+      <p id="settingsStatus" class="bodyStatus" aria-live="polite"></p>
       <div class="bodyActions">
-        <button type="submit" id="bodySaveBtn">Salvar</button>
-        <button type="button" onclick="removeBodyModel()">Remover</button>
         <button type="button" onclick="closeBodyDialog()">Fechar</button>
       </div>
-      <p id="bodyDialogStatus" class="bodyStatus" aria-live="polite"></p>
-      <p class="bodyNote">STL não traz animação: normal/feliz/triste/andando/brincando são procedurais. GLB/GLTF com clipes toca o clipe 0 por padrão.</p>
     </form>
   </dialog>
 

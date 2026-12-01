@@ -60,7 +60,13 @@ Implementado:
   emoção da pergunta + humor + resposta. O front toca sozinho quando
   **“Seguir a IA automaticamente”** está ligado; escolher manualmente desliga o modo;
 - **alternância rosto 2D ↔ corpo 3D**: toggle 👁️ Rosto / 🧍 Corpo 3D persistido no
-  `localStorage`; ao voltar para o 3D o viewer é redimensionado.
+  `localStorage`; ao voltar para o 3D o viewer é redimensionado;
+- **central de ajustes ⚙️**: a mesma janela reúne aparência (modo rosto/corpo e
+  estilo dos olhos), gostos/desgostos, memórias recentes, corpo 3D e uma zona de
+  dados com **apagar um dia** (`DELETE /api/memories/date/AAAA-MM-DD`) e **resetar
+  tabelas** (`POST /api/memories/reset`). O reset limpa interações, contextos,
+  importantes e resumos diários; com `includeState: true` também restaura humor,
+  personalidade, gostos e nome. O corpo 3D e o catálogo de tipos não são apagados.
 
 Pendente (ordem sugerida):
 
@@ -105,6 +111,15 @@ curl -X DELETE "http://localhost:3000/api/body"
 ```
 
 O upload do disco é feito pela janela ⚙️ do front (JSON com base64, limite 6 MB).
+
+Apagar memórias de um dia / resetar tabelas (reset exige `confirm: "RESETAR"`):
+
+```bash
+curl -X DELETE "http://localhost:3000/api/memories/date/2026-11-30"
+curl -X POST "http://localhost:3000/api/memories/reset" \
+  -H "Content-Type: application/json" \
+  -d '{"confirm":"RESETAR","includeState":true}'
+```
 
 Importar do Sketchfab (precisa de `SKETCHFAB_API_TOKEN` no `.env`):
 

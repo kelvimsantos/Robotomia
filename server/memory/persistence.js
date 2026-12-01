@@ -395,6 +395,62 @@ export async function searchDailyMemories({ topic, q, date, from, to, limit = 10
   }
 }
 
+// 🗑️ Apaga tudo que pertence a um dia específico (YYYY-MM-DD).
+export async function deleteMemoriesByDate(dateStr) {
+  const date = String(dateStr || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error("Data inválida. Use AAAA-MM-DD.");
+  }
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new Error("Data inválida. Use AAAA-MM-DD.");
+  }
+  const range = dateRange({ date });
+  if (!range) throw new Error("Data inválida. Use AAAA-MM-DD.");
+
+  const [interactions, contexts, important, daily] = await Promise.all([
+    InteractionMemory.deleteMany({ createdAt: range }),
+    ContextMemory.deleteMany({ date: range }),
+    ImportantMemory.deleteMany({ createdAt: range }),
+    DailyMemory.deleteMany({ date })
+  ]);
+
+  return {
+    date,
+    deleted: {
+      interactions: interactions.deletedCount || 0,
+      contexts: contexts.deletedCount || 0,
+      important: important.deletedCount || 0,
+      daily: daily.deletedCount || 0
+    }
+  };
+}
+
+// 🧨 Limpa as tabelas de memória (não toca no corpo 3D nem no catálogo de tipos).
+export async function resetMemoryTables() {
+  const [interactions, contexts, important, daily] = await Promise.all([
+    InteractionMemory.deleteMany({}),
+    ContextMemory.deleteMany({}),
+    ImportantMemory.deleteMany({}),
+    DailyMemory.deleteMany({})
+  ]);
+
+  return {
+    deleted: {
+      interactions: interactions.deletedCount || 0,
+      contexts: contexts.deletedCount || 0,
+      important: important.deletedCount || 0,
+      daily: daily.deletedCount || 0
+    }
+  };
+}
+
+// 🧨 Remove o estado persistente (humor, personalidade, gostos, nome, experiência).
+export async function resetRobotStateInDb() {
+  const result = await RobotState.deleteMany({});
+  return { deleted: result.deletedCount || 0 };
+}
+
 // 🔎 Busca unificada: interações, contextos, importantes e memória geral.
 export async function searchMemory({ q, topic, date, from, to, limit = 10 } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
