@@ -1,5 +1,14 @@
 # Arquitetura do Robotomia
 
+## RoboPet — fase 1
+
+- cada conta pode criar um pet com nome e elemento (fogo, gelo, elétrico, natureza);
+- stats, XP, nível, habilidades, mochila e cooldowns ficam no Mongo (`RoboPet`);
+- ações no servidor: alimentar, brincar, treinar, dormir e explorar;
+- batalha contra NPC é resolvida por regras puras em `server/pets/rules.js`;
+- tela `/pets` com canvas 2D, movimentação local e botões; link 🐾 no `/app` e na tela principal;
+- sem multiplayer ainda: a fase 2 entra com Socket.IO, convite/QR e batalhas entre contas.
+
 ## 0. Estado atual da memória (plano gratuito)
 
 Objetivo: caber no Mongo free (~512 MB) sem perder história.

@@ -8,6 +8,7 @@ import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { createAccountRouter } from "../server/account/routes.js";
 import { AccountUser, Workspace, AccountSession } from "../server/account/models.js";
+import { Pet } from "../server/pets/model.js";
 import { decryptSecret } from "../server/account/crypto.js";
 import { outbox } from "../server/account/mailer.js";
 import { disposeAllTenantRuntimes } from "../server/tenant/runtime.js";
@@ -35,7 +36,8 @@ beforeEach(async () => {
   await Promise.all([
     AccountUser.deleteMany({}),
     Workspace.deleteMany({}),
-    AccountSession.deleteMany({})
+    AccountSession.deleteMany({}),
+    Pet.deleteMany({})
   ]);
 });
 
@@ -289,4 +291,41 @@ test("resets the password with an e-mail link and invalidates old sessions", asy
   });
   assert.equal(newLogin.status, 302);
   assert.equal(newLogin.headers.location, "/app");
+});
+
+test("creates a RoboPet, runs actions and battles an NPC", async () => {
+  const agent = request.agent(app);
+  await registerVerified(agent, "pet@example.com");
+
+  const page = await agent.get("/pets");
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Crie seu RoboPet/);
+
+  const created = await agent.post("/api/pets").send({ name: "Bolt", element: "electric" });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.pet.name, "Bolt");
+  assert.equal(created.body.pet.level, 1);
+
+  const petPage = await agent.get("/pets");
+  assert.equal(petPage.status, 200);
+  assert.match(petPage.text, /Alimentar/);
+  assert.match(petPage.text, /Batalhar contra NPC/);
+  assert.match(petPage.text, /window.__PET__/);
+
+  const fed = await agent.post("/api/pets/action").send({ action: "feed" });
+  assert.equal(fed.status, 200);
+  assert.ok(fed.body.pet.stats.hunger >= 70);
+
+  const battle = await agent.post("/api/pets/battle").send({});
+  assert.equal(battle.status, 200);
+  assert.ok(["pet", "npc", "draw"].includes(battle.body.result.winner));
+  assert.ok(battle.body.result.log.length > 0);
+
+  const again = await agent.post("/api/pets/battle").send({});
+  assert.equal(again.status, 429);
+  assert.equal(again.body.success, false);
+
+  const me = await agent.get("/api/pets/me");
+  assert.equal(me.status, 200);
+  assert.equal(me.body.pet.name, "Bolt");
 });

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RoboPet · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/pets.css" />
+</head>
+<body class="petPage">
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app">⚙️ Conta</a>
+    <a class="button ghost" href="/app/chat">💬 Chat</a>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="petShell">
+    <% if (!pet) { %>
+      <section class="petCreateCard">
+        <span class="eyebrow">Novo companheiro</span>
+        <h1>Crie seu RoboPet</h1>
+        <p class="muted">Ele nasce com um elemento, stats e duas habilidades. Depois você cuida, treina e leva para a arena.</p>
+        <div class="form">
+          <label>Nome do pet
+            <input id="petName" maxlength="24" placeholder="ex.: Faísca" autocomplete="off" />
+          </label>
+          <fieldset class="elementPicker">
+            <legend>Elemento</legend>
+            <% const labels = { fire: 'Fogo 🔥', ice: 'Gelo ❄️', electric: 'Elétrico ⚡', nature: 'Natureza 🌿' }; %>
+            <% elements.forEach((element, index) => { %>
+              <label class="elementOption">
+                <input type="radio" name="element" value="<%= element %>" <%= index === 2 ? 'checked' : '' %> />
+                <span><%= labels[element] %></span>
+              </label>
+            <% }) %>
+          </fieldset>
+          <div id="createError" class="petError" role="alert"></div>
+          <button id="createPetBtn" class="button primary" type="button">Criar meu RoboPet</button>
+        </div>
+      </section>
+    <% } else { %>
+      <section class="petHero">
+        <div>
+          <span class="eyebrow">Seu companheiro</span>
+          <h1><%= pet.name %> <small><%= pet.elementLabel %></small></h1>
+          <p class="muted">Nível <strong id="petLevel"><%= pet.level %></strong> · <span id="petXp"><%= pet.xp %></span>/<span id="petXpNext"><%= pet.xpNext %></span> XP</p>
+        </div>
+        <div class="petRecord">
+          <span>🏆 <strong id="petWins"><%= pet.wins %></strong></span>
+          <span>💀 <strong id="petLosses"><%= pet.losses %></strong></span>
+        </div>
+      </section>
+
+      <section class="petGame">
+        <div class="worldCard">
+          <canvas id="petWorld" width="640" height="360" aria-label="Mundo do RoboPet"></canvas>
+          <div class="worldHint">Use as setas ou WASD para andar pela vila.</div>
+        </div>
+
+        <aside class="petPanel">
+          <div class="petStats" id="petStats"></div>
+
+          <div class="petActions">
+            <button class="petAction" data-action="feed" type="button"><span>🍖</span>Alimentar</button>
+            <button class="petAction" data-action="play" type="button"><span>🎾</span>Brincar</button>
+            <button class="petAction" data-action="train" type="button"><span>🏋️</span>Treinar</button>
+            <button class="petAction" data-action="sleep" type="button"><span>😴</span>Dormir</button>
+            <button class="petAction" data-action="explore" type="button"><span>🧭</span>Explorar</button>
+          </div>
+
+          <button id="battleBtn" class="button primary battleBtn" type="button">⚔️ Batalhar contra NPC</button>
+          <div id="petMessage" class="petMessage" aria-live="polite"></div>
+        </aside>
+      </section>
+
+      <section class="petBottom">
+        <div class="petCard">
+          <h2>🎛️ Habilidades</h2>
+          <div id="petSkills" class="skillList"></div>
+        </div>
+        <div class="petCard">
+          <h2>🎒 Mochila</h2>
+          <div id="petInventory" class="inventoryList"></div>
+        </div>
+        <div class="petCard battleLogCard">
+          <h2>⚔️ Última batalha</h2>
+          <div id="battleLog" class="battleLog">Nenhuma batalha ainda.</div>
+        </div>
+      </section>
+
+    <% } %>
+  </main>
+
+  <% if (pet) { %>
+    <script>window.__PET__ = <%- JSON.stringify(pet).replace(/</g, '\\u003c') %>;</script>
+  <% } else { %>
+    <script>window.__PET__ = null;</script>
+  <% } %>
+  <script src="/pets.js"></script>
+</body>
+</html>

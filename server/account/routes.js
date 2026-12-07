@@ -16,6 +16,7 @@ import { sendMail } from "./mailer.js";
 import { getTenantRuntime, invalidateTenantRuntime } from "../tenant/runtime.js";
 import { allowTenantChat } from "../tenant/rateLimit.js";
 import { setGateCookie, clearGateCookie } from "../gate.js";
+import { registerPetRoutes } from "../pets/routes.js";
 
 const SESSION_COOKIE = "luna_session";
 const SESSION_DAYS = 30;
@@ -471,6 +472,14 @@ export function createAccountRouter() {
         error: safeMessage(error)
       });
     }
+  });
+
+  registerPetRoutes(router, {
+    requireAuth,
+    requireVerified,
+    requireDb,
+    ensureWorkspace,
+    safeMessage
   });
 
   router.post("/api/tenant/chat", requireAuth, requireVerified, requireDb, async (req, res) => {
