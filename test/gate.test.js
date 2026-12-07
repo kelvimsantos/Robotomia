@@ -22,3 +22,10 @@ test("gate token is signed, verifiable and expires", () => {
   assert.equal(gate.isGateOpen({ headers: { cookie: `luna_gate=${token}` } }), true);
   assert.equal(gate.isGateOpen({ headers: { cookie: "luna_gate=invalido" } }), false);
 });
+
+test("gate only accepts local redirect paths", () => {
+  assert.equal(gate.safeNextPath("/pets?challenge=ABC123"), "/pets?challenge=ABC123");
+  assert.equal(gate.safeNextPath("//evil.example/pets"), "/");
+  assert.equal(gate.safeNextPath("https://evil.example/pets"), "/");
+  assert.equal(gate.safeNextPath(""), "/");
+});

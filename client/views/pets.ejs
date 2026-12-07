@@ -95,6 +95,26 @@
         </div>
       </section>
 
+      <section class="petCard onlineCard">
+        <div class="onlineHead">
+          <div>
+            <h2>🌐 Batalha online</h2>
+            <p class="muted">Crie um convite e mande o código ou o QR para outra pessoa. O servidor resolve a luta.</p>
+          </div>
+          <span class="onlineBadge">fase 2</span>
+        </div>
+        <div class="onlineActions">
+          <button id="createChallengeBtn" class="button primary" type="button">🔗 Criar convite</button>
+          <input id="challengeCode" maxlength="6" placeholder="Código" autocomplete="off" />
+          <button id="lookupChallengeBtn" class="button" type="button">Buscar</button>
+        </div>
+        <div id="challengePanel" class="challengePanel"></div>
+        <div class="onlineHistory">
+          <h3>Últimas batalhas online</h3>
+          <div id="onlineBattles" class="battleLog">Nenhuma ainda.</div>
+        </div>
+      </section>
+
     <% } %>
   </main>
 

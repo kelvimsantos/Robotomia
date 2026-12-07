@@ -8,7 +8,8 @@ import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { createAccountRouter } from "../server/account/routes.js";
 import { AccountUser, Workspace, AccountSession } from "../server/account/models.js";
-import { Pet } from "../server/pets/model.js";
+import { Pet, BattleChallenge, Battle } from "../server/pets/model.js";
+import { createGateToken } from "../server/gate.js";
 import { decryptSecret } from "../server/account/crypto.js";
 import { outbox } from "../server/account/mailer.js";
 import { disposeAllTenantRuntimes } from "../server/tenant/runtime.js";
@@ -37,7 +38,9 @@ beforeEach(async () => {
     AccountUser.deleteMany({}),
     Workspace.deleteMany({}),
     AccountSession.deleteMany({}),
-    Pet.deleteMany({})
+    Pet.deleteMany({}),
+    BattleChallenge.deleteMany({}),
+    Battle.deleteMany({})
   ]);
 });
 
@@ -328,4 +331,69 @@ test("creates a RoboPet, runs actions and battles an NPC", async () => {
   const me = await agent.get("/api/pets/me");
   assert.equal(me.status, 200);
   assert.equal(me.body.pet.name, "Bolt");
+});
+
+test("two accounts create an online challenge and resolve a server-side battle", async () => {
+  const agentA = request.agent(app);
+  const agentB = request.agent(app);
+  await registerVerified(agentA, "arena-a@example.com");
+  await registerVerified(agentB, "arena-b@example.com");
+
+  assert.equal((await agentA.post("/api/pets").send({ name: "Aria", element: "fire" })).status, 201);
+  assert.equal((await agentB.post("/api/pets").send({ name: "Bore", element: "ice" })).status, 201);
+
+  const created = await agentA.post("/api/pets/challenge").send({});
+  assert.equal(created.status, 201);
+  assert.match(created.body.challenge.code, /^[A-Z2-9]{6}$/);
+  assert.match(created.body.challenge.qrDataUrl, /^data:image\/png;base64,/);
+
+  const code = created.body.challenge.code;
+  const lookup = await agentB.get(`/api/pets/challenge/${code}`);
+  assert.equal(lookup.status, 200);
+  assert.equal(lookup.body.challenge.challenger.name, "Aria");
+  assert.equal(lookup.body.challenge.isOwn, false);
+
+  const accepted = await agentB.post(`/api/pets/challenge/${code}/accept`).send({});
+  assert.equal(accepted.status, 200);
+  assert.ok(["challenger", "opponent", "draw"].includes(accepted.body.result.winner));
+  assert.ok(accepted.body.result.log.length > 0);
+  assert.equal(accepted.body.pet.name, "Bore");
+
+  const again = await agentB.post(`/api/pets/challenge/${code}/accept`).send({});
+  assert.equal(again.status, 409);
+
+  const history = await agentA.get("/api/pets/battles");
+  assert.equal(history.status, 200);
+  assert.equal(history.body.battles.length, 1);
+  assert.equal(history.body.battles[0].challenger, "Aria");
+
+  const completed = await agentA.get(`/api/pets/challenge/${code}`);
+  assert.equal(completed.status, 200);
+  assert.equal(completed.body.challenge.status, "completed");
+  assert.ok(completed.body.challenge.battle.log.length > 0);
+
+  const own = await agentA.post("/api/pets/challenge").send({});
+  assert.equal(own.status, 201);
+  const ownAccept = await agentA.post(`/api/pets/challenge/${own.body.challenge.code}/accept`).send({});
+  assert.equal(ownAccept.status, 400);
+});
+
+test("gate test user can create and use a pet without an account", async () => {
+  const agent = request.agent(app);
+  agent.set("Cookie", `luna_gate=${encodeURIComponent(createGateToken())}`);
+
+  const page = await agent.get("/pets");
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Crie seu RoboPet/);
+
+  const created = await agent.post("/api/pets").send({ name: "Teste", element: "nature" });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.pet.name, "Teste");
+
+  const fed = await agent.post("/api/pets/action").send({ action: "feed" });
+  assert.equal(fed.status, 200);
+
+  const me = await agent.get("/api/pets/me");
+  assert.equal(me.status, 200);
+  assert.equal(me.body.pet.name, "Teste");
 });

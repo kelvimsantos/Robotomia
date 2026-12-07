@@ -15,7 +15,7 @@ import { testMongoUri } from "./mongoTest.js";
 import { sendMail } from "./mailer.js";
 import { getTenantRuntime, invalidateTenantRuntime } from "../tenant/runtime.js";
 import { allowTenantChat } from "../tenant/rateLimit.js";
-import { setGateCookie, clearGateCookie } from "../gate.js";
+import { setGateCookie, clearGateCookie, safeNextPath } from "../gate.js";
 import { registerPetRoutes } from "../pets/routes.js";
 
 const SESSION_COOKIE = "luna_session";
@@ -272,13 +272,14 @@ export function createAccountRouter() {
     res.render("login", {
       error: gateError ? "Acesso rápido inválido. Entre com sua conta ou crie uma." : "",
       notice: String(req.query.notice || ""),
-      values: {}
+      values: {},
+      next: safeNextPath(req.query.next)
     });
   });
 
   router.post("/login", requireDb, async (req, res) => {
     if (tooManyAttempts(req, 20, undefined, "login")) {
-      return res.status(429).render("login", { error: "Muitas tentativas. Aguarde alguns minutos.", notice: "", values: req.body || {} });
+      return res.status(429).render("login", { error: "Muitas tentativas. Aguarde alguns minutos.", notice: "", values: req.body || {}, next: safeNextPath(req.body?.next) });
     }
     const body = req.body || {};
     try {
@@ -290,12 +291,14 @@ export function createAccountRouter() {
       const token = await createSession(user._id);
       setSessionCookie(res, token);
       setGateCookie(res);
-      res.redirect(user.emailVerified ? "/app" : `/verify?email=${encodeURIComponent(user.email)}`);
+      const target = safeNextPath(body.next, "/app");
+      res.redirect(user.emailVerified ? target : `/verify?email=${encodeURIComponent(user.email)}`);
     } catch (error) {
       res.status(401).render("login", {
         error: safeMessage(error, "E-mail ou senha incorretos."),
         notice: "",
-        values: { email: body.email || "" }
+        values: { email: body.email || "" },
+        next: safeNextPath(body.next)
       });
     }
   });

@@ -19,6 +19,7 @@
     <% } %>
 
     <form method="post" action="/gate" class="form">
+      <input type="hidden" name="next" value="<%= next || '' %>" />
       <label>Usuário
         <input name="username" type="text" maxlength="80" required autofocus autocomplete="username" />
       </label>
@@ -30,8 +31,8 @@
 
     <div class="gateDivider"><span>ou</span></div>
     <div class="gateLinks">
-      <a class="button ghost" href="/login">Entrar com minha conta</a>
-      <a class="button ghost" href="/register">Criar conta</a>
+      <a class="button ghost" href="/login?next=<%= encodeURIComponent(next || '/') %>">Entrar com minha conta</a>
+      <a class="button ghost" href="/register?next=<%= encodeURIComponent(next || '/') %>">Criar conta</a>
     </div>
 
     <p class="muted gateNote">O acesso rápido é para testes. Para usar sua própria IA e seu próprio Mongo, entre na sua conta.</p>

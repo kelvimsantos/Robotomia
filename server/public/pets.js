@@ -4,7 +4,8 @@ const state = {
   pet: window.__PET__ || null,
   busy: false,
   keys: new Set(),
-  startedAt: performance.now()
+  startedAt: performance.now(),
+  challengePoll: null
 };
 
 const ELEMENT_COLORS = {
@@ -16,6 +17,12 @@ const ELEMENT_COLORS = {
 
 function $(id) {
   return document.getElementById(id);
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
 }
 
 function setMessage(text, tone = "") {
@@ -319,10 +326,180 @@ function setupMovement() {
   document.addEventListener("keyup", (event) => state.keys.delete(event.key.toLowerCase()));
 }
 
+function renderChallengePanel(html) {
+  const panel = $("challengePanel");
+  if (panel) panel.innerHTML = html;
+}
+
+async function createChallenge() {
+  const button = $("createChallengeBtn");
+  if (!button || state.busy) return;
+  button.disabled = true;
+  renderChallengePanel("<small class='muted'>Gerando convite...</small>");
+  try {
+    const data = await request("/api/pets/challenge", { method: "POST", body: "{}" });
+    const challenge = data.challenge;
+    const expires = new Date(challenge.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    renderChallengePanel(`<div class="challengeCard">
+      <div>
+        <div class="challengeCode">${escapeHtml(challenge.code)}</div>
+        <div class="challengeMeta"><span>Válido até ${escapeHtml(expires)}</span><span>${escapeHtml(challenge.link)}</span></div>
+      </div>
+      ${challenge.qrDataUrl ? `<img src="${escapeHtml(challenge.qrDataUrl)}" width="132" height="132" alt="QR do convite" />` : ""}
+      <div class="challengeActions">
+        <button class="button" id="copyChallengeBtn" type="button">Copiar link</button>
+      </div>
+    </div>`);
+    scheduleChallengePoll(challenge.code);
+    $("copyChallengeBtn")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(challenge.link);
+        setMessage("Link copiado.", "ok");
+      } catch {
+        setMessage(challenge.link, "ok");
+      }
+    });
+  } catch (error) {
+    renderChallengePanel(`<small class="petError">${error.message}</small>`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function clearChallengePoll() {
+  if (state.challengePoll) clearTimeout(state.challengePoll);
+  state.challengePoll = null;
+}
+
+function scheduleChallengePoll(code) {
+  clearChallengePoll();
+  state.challengePoll = setTimeout(() => lookupChallenge(code, { poll: true }), 3000);
+}
+
+async function refreshPet() {
+  try {
+    const data = await request("/api/pets/me");
+    if (data.pet) {
+      state.pet = data.pet;
+      renderPet();
+    }
+  } catch {}
+}
+
+function renderChallengeResult(battle, isOwn) {
+  const yourSide = isOwn ? "challenger" : "opponent";
+  const youWon = battle.winner === yourSide;
+  const title = youWon ? "Você venceu!" : battle.winner === "draw" ? "Empate." : "Você perdeu.";
+  const xp = isOwn ? battle.xpChallenger : battle.xpOpponent;
+  renderChallengePanel(`<div class="onlineResult">
+    <strong class="${youWon ? "win" : "loss"}">${title}</strong>
+    <span class="muted">${escapeHtml(battle.opponentName)} vs ${escapeHtml(battle.challengerName)} · +${escapeHtml(xp)} XP</span>
+    ${(battle.log || []).map((line) => `<div>${escapeHtml(line)}</div>`).join("")}
+  </div>`);
+  loadOnlineBattles();
+}
+
+async function lookupChallenge(rawCode, { poll = false } = {}) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) {
+    setMessage("Digite o código do convite.", "error");
+    return;
+  }
+  const input = $("challengeCode");
+  if (input) input.value = code;
+  if (!poll) renderChallengePanel("<small class='muted'>Buscando convite...</small>");
+  try {
+    const data = await request(`/api/pets/challenge/${encodeURIComponent(code)}`);
+    const challenge = data.challenge;
+    if (challenge.status === "completed" && challenge.battle) {
+      clearChallengePoll();
+      renderChallengeResult(challenge.battle, challenge.isOwn);
+      refreshPet();
+      return;
+    }
+    if (challenge.isOwn) {
+      renderChallengePanel(`<div class="challengeCard"><div class="challengeMeta">Este convite é seu. Compartilhe o código <strong>${escapeHtml(challenge.code)}</strong> com outra pessoa.<br />Aguardando alguém aceitar...</div></div>`);
+      scheduleChallengePoll(code);
+      return;
+    }
+    clearChallengePoll();
+    renderChallengePanel(`<div class="challengeCard">
+      <div class="challengeMeta">
+        <strong>${escapeHtml(challenge.challenger.name)}</strong> nível ${escapeHtml(challenge.challenger.level)} · ${escapeHtml(challenge.challenger.elementLabel)} desafiou você.
+      </div>
+      <div class="challengeActions">
+        <button class="button primary" id="acceptChallengeBtn" type="button">⚔️ Aceitar batalha</button>
+      </div>
+    </div>`);
+    $("acceptChallengeBtn")?.addEventListener("click", () => acceptChallenge(challenge.code));
+  } catch (error) {
+    clearChallengePoll();
+    renderChallengePanel(`<small class="petError">${error.message}</small>`);
+  }
+}
+
+async function acceptChallenge(code) {
+  if (state.busy) return;
+  clearChallengePoll();
+  setBusy(true);
+  renderChallengePanel("<small class='muted'>Batalha em andamento...</small>");
+  try {
+    const data = await request(`/api/pets/challenge/${encodeURIComponent(code)}/accept`, {
+      method: "POST",
+      body: "{}"
+    });
+    state.pet = data.pet;
+    renderPet();
+    const result = data.result;
+    const title = result.youWon ? "Você venceu!" : result.winner === "draw" ? "Empate." : "Você perdeu.";
+    renderChallengePanel(`<div class="onlineResult">
+      <strong class="${result.youWon ? "win" : "loss"}">${title}</strong>
+      <span class="muted">${escapeHtml(result.opponent.name)} vs ${escapeHtml(result.challenger.name)} · +${escapeHtml(result.xpGained)} XP</span>
+      ${result.log.map((line) => `<div>${escapeHtml(line)}</div>`).join("")}
+    </div>`);
+    setMessage(`${title} +${result.xpGained} XP.`, result.youWon ? "ok" : "error");
+    loadOnlineBattles();
+  } catch (error) {
+    renderChallengePanel(`<small class="petError">${error.message}</small>`);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function loadOnlineBattles() {
+  const el = $("onlineBattles");
+  if (!el) return;
+  try {
+    const data = await request("/api/pets/battles");
+    const battles = data.battles || [];
+    el.innerHTML = battles.length
+      ? battles.map((battle) => {
+          const won = (battle.yourSide === "challenger" && battle.winner === "challenger") ||
+            (battle.yourSide === "opponent" && battle.winner === "opponent");
+          return `<div>${won ? "🏆" : battle.winner === "draw" ? "🤝" : "💀"} ${escapeHtml(battle.challenger)} vs ${escapeHtml(battle.opponent)}</div>`;
+        }).join("")
+      : "Nenhuma ainda.";
+  } catch {
+    el.textContent = "Não consegui carregar o histórico.";
+  }
+}
+
+function setupOnline() {
+  $("createChallengeBtn")?.addEventListener("click", createChallenge);
+  $("lookupChallengeBtn")?.addEventListener("click", () => lookupChallenge($("challengeCode")?.value));
+  $("challengeCode")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") lookupChallenge(event.target.value);
+  });
+  const code = new URLSearchParams(window.location.search).get("challenge");
+  if (code) lookupChallenge(code);
+  loadOnlineBattles();
+}
+
 if (state.pet) {
   renderPet();
   setupActions();
   setupMovement();
+  setupOnline();
   requestAnimationFrame(drawWorld);
 } else {
   setupCreate();

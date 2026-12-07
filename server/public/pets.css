@@ -89,3 +89,34 @@ body.petPage {
   .petGame, .petBottom { grid-template-columns: 1fr; }
   .petHero { align-items: start; flex-direction: column; }
 }
+
+.onlineCard { display: grid; gap: 14px; }
+.onlineHead { display: flex; justify-content: space-between; gap: 14px; align-items: start; }
+.onlineHead h2 { margin-bottom: 4px; }
+.onlineHead p { margin: 0; font-size: .84rem; }
+.onlineBadge {
+  border: 1px solid var(--pet-accent); color: var(--pet-accent);
+  border-radius: 999px; padding: 4px 10px; font-size: .72rem; white-space: nowrap;
+}
+.onlineActions { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+.onlineActions input {
+  width: 120px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--pet-line);
+  background: #0b1224; color: var(--pet-text); text-transform: uppercase; letter-spacing: .12em;
+}
+.challengePanel:empty { display: none; }
+.challengeCard {
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  border: 1px solid var(--pet-line); background: #0d1528; border-radius: 14px; padding: 14px;
+}
+.challengeCode { font-size: 1.5rem; letter-spacing: .18em; font-weight: 800; color: var(--pet-accent); }
+.challengeMeta { display: grid; gap: 4px; font-size: .82rem; color: var(--pet-muted); }
+.challengeCard img { border-radius: 10px; background: #fff; padding: 6px; }
+.challengeActions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.onlineHistory h3 { margin: 4px 0 8px; font-size: .88rem; color: var(--pet-muted); }
+.onlineResult { display: grid; gap: 5px; }
+.onlineResult strong.win { color: var(--pet-good); }
+.onlineResult strong.loss { color: var(--pet-bad); }
+@media (max-width: 640px) {
+  .onlineHead { flex-direction: column; }
+  .challengeActions { margin-left: 0; }
+}

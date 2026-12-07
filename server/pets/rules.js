@@ -250,6 +250,81 @@ export function battleNpc(inputPet, { now = Date.now(), random = Math.random } =
   };
 }
 
+export function battlePets(inputChallenger, inputOpponent, { now = Date.now(), random = Math.random } = {}) {
+  const challenger = JSON.parse(JSON.stringify(inputChallenger));
+  const opponent = JSON.parse(JSON.stringify(inputOpponent));
+  const cooldown = (pet) => {
+    const last = Number(pet.cooldowns?.battle || 0);
+    return last ? Math.max(0, 30 * 1000 - (now - last)) : 0;
+  };
+  const wait = Math.max(cooldown(challenger), cooldown(opponent));
+  if (wait > 0) return { ok: false, reason: "cooldown", retryInMs: wait };
+  if (challenger.stats.energy < 10 || opponent.stats.energy < 10) {
+    return { ok: false, reason: "Um dos pets está sem energia para batalhar." };
+  }
+
+  const log = [];
+  let turn = 0;
+  while (challenger.stats.hp > 0 && opponent.stats.hp > 0 && turn < 30) {
+    turn += 1;
+    const challengerFirst = challenger.stats.speed >= opponent.stats.speed;
+    const order = challengerFirst ? ["challenger", "opponent"] : ["opponent", "challenger"];
+    for (const who of order) {
+      if (challenger.stats.hp <= 0 || opponent.stats.hp <= 0) break;
+      if (who === "challenger") {
+        const skill = challenger.skills[turn % challenger.skills.length];
+        const damage = hit(challenger, opponent, skill, random);
+        opponent.stats.hp = Math.max(0, opponent.stats.hp - damage);
+        log.push(`Turno ${turn}: ${challenger.name} usou ${skill.name} em ${opponent.name} (${damage} de dano).`);
+      } else {
+        const skill = opponent.skills[turn % opponent.skills.length];
+        const damage = hit(opponent, challenger, skill, random);
+        challenger.stats.hp = Math.max(0, challenger.stats.hp - damage);
+        log.push(`Turno ${turn}: ${opponent.name} usou ${skill.name} em ${challenger.name} (${damage} de dano).`);
+      }
+    }
+  }
+
+  const winner = opponent.stats.hp <= 0
+    ? "challenger"
+    : challenger.stats.hp <= 0
+      ? "opponent"
+      : "draw";
+  const base = 25;
+  const xpChallenger = winner === "challenger" ? base + challenger.level * 5 : winner === "draw" ? 10 : 6;
+  const xpOpponent = winner === "opponent" ? base + opponent.level * 5 : winner === "draw" ? 10 : 6;
+
+  if (winner === "challenger") {
+    challenger.wins = Number(challenger.wins || 0) + 1;
+    opponent.losses = Number(opponent.losses || 0) + 1;
+  } else if (winner === "opponent") {
+    opponent.wins = Number(opponent.wins || 0) + 1;
+    challenger.losses = Number(challenger.losses || 0) + 1;
+  }
+  for (const pet of [challenger, opponent]) {
+    pet.stats.energy = clamp(pet.stats.energy - 10, 0, 100);
+    pet.stats.hp = Math.max(1, pet.stats.hp);
+    pet.cooldowns = { ...(pet.cooldowns || {}), battle: now };
+    pet.lastBattleAt = new Date(now).toISOString();
+  }
+  challenger.stats.happiness = clamp(challenger.stats.happiness + (winner === "challenger" ? 10 : winner === "draw" ? 2 : -5), 0, 100);
+  opponent.stats.happiness = clamp(opponent.stats.happiness + (winner === "opponent" ? 10 : winner === "draw" ? 2 : -5), 0, 100);
+  grantXp(challenger, xpChallenger);
+  grantXp(opponent, xpOpponent);
+
+  return {
+    ok: true,
+    challenger,
+    opponent,
+    result: {
+      winner,
+      xpChallenger,
+      xpOpponent,
+      log: log.slice(-15)
+    }
+  };
+}
+
 export function publicPet(pet) {
   if (!pet) return null;
   const raw = typeof pet.toObject === "function" ? pet.toObject() : pet;

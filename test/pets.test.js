@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ELEMENTS, createStarterPet, applyAction, battleNpc, elementMultiplier,
+  ELEMENTS, createStarterPet, applyAction, battleNpc, battlePets, elementMultiplier,
   levelThreshold, publicPet
 } from "../server/pets/rules.js";
 
@@ -90,4 +90,31 @@ test("pets: publicPet hides ownership and exposes progression", () => {
   assert.equal(pub.elementLabel, "Gelo ❄️");
   assert.equal(pub.xpNext, 60);
   assert.equal(pub.ownerId, undefined);
+});
+
+test("pets: online battle resolves both pets and applies cooldowns", () => {
+  const challenger = createStarterPet({ name: "A", element: "fire" });
+  const opponent = createStarterPet({ name: "B", element: "ice" });
+  challenger.stats.attack = 30;
+  challenger.stats.speed = 30;
+  opponent.stats.hp = 20;
+  const result = battlePets(challenger, opponent, { now: 1000, random: () => 0.5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.result.winner, "challenger");
+  assert.ok(result.result.log.length > 0);
+  assert.ok(result.result.xpChallenger > 0);
+  assert.equal(result.challenger.cooldowns.battle, 1000);
+  assert.equal(result.opponent.cooldowns.battle, 1000);
+  assert.equal(result.challenger.wins, 1);
+  assert.equal(result.opponent.losses, 1);
+});
+
+test("pets: online battle rejects a pet that just fought", () => {
+  const challenger = createStarterPet({ name: "A", element: "fire" });
+  const opponent = createStarterPet({ name: "B", element: "ice" });
+  challenger.cooldowns.battle = 1000;
+  const result = battlePets(challenger, opponent, { now: 2000, random: () => 0.5 });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "cooldown");
+  assert.ok(result.retryInMs > 0);
 });

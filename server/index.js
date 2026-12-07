@@ -31,7 +31,7 @@ import {
 import { getRecentInteractions, clearWorkingMemory } from "./memory/unifiedMemory.js";
 import { transcribeAudio } from "./ai/transcription.js";
 import {
-  isGateOpen, renderGate, handleGateLogin, handleGateLogout
+  isGateOpen, safeNextPath, renderGate, handleGateLogin, handleGateLogout
 } from "./gate.js";
 import { tenantRuntimeStats } from "./tenant/runtime.js";
 import {
@@ -71,7 +71,7 @@ const setupApp = async () => {
     
     // 3. Acesso rápido: a entrada principal pede a senha antes de abrir o chat
     app.get("/gate", (req, res) => {
-      if (isGateOpen(req)) return res.redirect("/");
+      if (isGateOpen(req)) return res.redirect(safeNextPath(req.query.next));
       renderGate(req, res);
     });
     app.post("/gate", handleGateLogin);

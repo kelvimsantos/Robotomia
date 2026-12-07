@@ -30,6 +30,12 @@ function safeEqual(left, right) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+export function safeNextPath(value, fallback = "/") {
+  const next = String(value || "").trim();
+  if (!next.startsWith("/") || next.startsWith("//")) return fallback;
+  return next;
+}
+
 export function checkGateCredentials(username, password) {
   return safeEqual(username, gateUser()) && safeEqual(password, gatePassword());
 }
@@ -105,7 +111,8 @@ function tooManyAttempts(req) {
 export function renderGate(req, res, { error = "", status = 200 } = {}) {
   res.status(status).render("gate", {
     error,
-    showHint: gateHintVisible()
+    showHint: gateHintVisible(),
+    next: safeNextPath(req.query?.next)
   });
 }
 
@@ -118,7 +125,7 @@ export function handleGateLogin(req, res) {
     return res.redirect("/login?gate=1");
   }
   setGateCookie(res);
-  res.redirect("/");
+  res.redirect(safeNextPath(body.next));
 }
 
 export function handleGateLogout(req, res) {

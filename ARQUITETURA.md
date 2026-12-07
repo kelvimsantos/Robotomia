@@ -7,7 +7,12 @@
 - ações no servidor: alimentar, brincar, treinar, dormir e explorar;
 - batalha contra NPC é resolvida por regras puras em `server/pets/rules.js`;
 - tela `/pets` com canvas 2D, movimentação local e botões; link 🐾 no `/app` e na tela principal;
-- sem multiplayer ainda: a fase 2 entra com Socket.IO, convite/QR e batalhas entre contas.
+- **fase 2**: convite online por código/QR, batalha entre pets de contas diferentes
+  resolvida no servidor e histórico das últimas lutas (`RoboChallenge`/`RoboBattle`);
+- o usuário de teste do `/gate` (`adm123`) também cria pet e participa de convites
+  sem conta, usando uma chave de dono própria;
+- ainda sem Socket.IO: a luta é assíncrona por convite, o que funciona no Render free;
+- o próximo passo é presença em tempo real e convites por sala.
 
 ## 0. Estado atual da memória (plano gratuito)
 
