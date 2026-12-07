@@ -60,8 +60,24 @@
 
       <section class="petGame">
         <div class="worldCard">
-          <canvas id="petWorld" width="640" height="360" aria-label="Mundo do RoboPet"></canvas>
-          <div class="worldHint">Use as setas ou WASD para andar pela vila.</div>
+          <div class="worldViewport">
+            <canvas id="petWorld" width="760" height="440" tabindex="0" aria-label="Mundo do RoboPet"></canvas>
+            <div class="worldHud">
+              <span id="worldTitle">Vila Central</span>
+              <span id="worldNpcHint" class="worldNpcHint"></span>
+            </div>
+            <div id="worldDialogue" class="worldDialogue" aria-live="polite"></div>
+          </div>
+          <div class="worldBottom">
+            <div id="worldHint" class="worldHint">Setas/WASD para andar · E para conversar · portais levam a outras áreas</div>
+            <div class="worldControls" aria-label="Controles de movimento">
+              <button type="button" data-dir="arrowup" aria-label="Subir">▲</button>
+              <button type="button" data-dir="arrowleft" aria-label="Esquerda">◀</button>
+              <button type="button" data-dir="arrowdown" aria-label="Descer">▼</button>
+              <button type="button" data-dir="arrowright" aria-label="Direita">▶</button>
+              <button type="button" data-action="interact" aria-label="Conversar">E</button>
+            </div>
+          </div>
         </div>
 
         <aside class="petPanel">
@@ -123,6 +139,7 @@
   <% } else { %>
     <script>window.__PET__ = null;</script>
   <% } %>
+  <script src="/pets-world.js"></script>
   <script src="/pets.js"></script>
 </body>
 </html>

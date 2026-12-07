@@ -12,6 +12,10 @@
 - o usuário de teste do `/gate` (`adm123`) também cria pet e participa de convites
   sem conta, usando uma chave de dono própria;
 - ainda sem Socket.IO: a luta é assíncrona por convite, o que funciona no Render free;
+- o mapa é top-down estilo Zelda: câmera segue o pet, cidade com ruas, casas,
+  fonte, NPCs e colisão; portais levam a Floresta, Lago, Arena e Laboratório;
+- a posição é salva em `/api/pets/location` com debounce de 2,5 s para não
+  sobrecarregar o Mongo free;
 - o próximo passo é presença em tempo real e convites por sala.
 
 ## 0. Estado atual da memória (plano gratuito)

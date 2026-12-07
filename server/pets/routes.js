@@ -8,6 +8,7 @@ import {
   ELEMENTS, ELEMENT_LABELS, createStarterPet, applyAction, battleNpc, battlePets, publicPet
 } from "./rules.js";
 import { isGateOpen } from "../gate.js";
+import { sanitizeLocation } from "./world.js";
 
 const ACTIONS = new Set(["feed", "play", "train", "sleep", "explore"]);
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -110,6 +111,19 @@ export function registerPetRoutes(router, deps) {
       res.json({ success: true, pet: publicPet(pet) });
     } catch (error) {
       res.status(500).json({ success: false, error: safeMessage(error) });
+    }
+  });
+
+  router.post("/api/pets/location", requirePetAccess, verifiedIfAccount, requireDb, async (req, res) => {
+    try {
+      const location = sanitizeLocation(req.body || {});
+      const pet = await Pet.findOne(ownerFilter(req));
+      if (!pet) return res.status(404).json({ success: false, error: "Crie seu pet primeiro." });
+      pet.location = location;
+      await pet.save();
+      res.json({ success: true, location });
+    } catch (error) {
+      res.status(400).json({ success: false, error: safeMessage(error) });
     }
   });
 

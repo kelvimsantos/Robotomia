@@ -190,142 +190,6 @@ function setupActions() {
   $("battleBtn")?.addEventListener("click", runBattle);
 }
 
-function drawWorld() {
-  const canvas = $("petWorld");
-  if (!canvas || !state.pet) return;
-  const ctx = canvas.getContext("2d");
-  const width = canvas.width;
-  const height = canvas.height;
-  const time = (performance.now() - state.startedAt) / 1000;
-  const pet = state.pet.location || { x: 140, y: 190 };
-
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, "#101b38");
-  sky.addColorStop(0.55, "#1a2d55");
-  sky.addColorStop(1, "#17233d");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
-
-  // Lua e estrelas.
-  ctx.fillStyle = "#f8fafc";
-  ctx.beginPath();
-  ctx.arc(width - 76, 62, 22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(248,250,252,.7)";
-  for (let i = 0; i < 24; i += 1) {
-    const x = (i * 97) % width;
-    const y = 18 + ((i * 53) % 130);
-    ctx.fillRect(x, y, 2, 2);
-  }
-
-  // Chão e caminho.
-  ctx.fillStyle = "#173d33";
-  ctx.fillRect(0, height - 120, width, 120);
-  ctx.fillStyle = "#2c5b49";
-  ctx.fillRect(0, height - 120, width, 8);
-  ctx.fillStyle = "#2b344d";
-  ctx.fillRect(0, height - 68, width, 34);
-
-  // Casa.
-  ctx.fillStyle = "#1f2b4a";
-  ctx.fillRect(54, 178, 108, 92);
-  ctx.fillStyle = "#b45309";
-  ctx.beginPath();
-  ctx.moveTo(42, 180);
-  ctx.lineTo(108, 132);
-  ctx.lineTo(174, 180);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#fbbf24";
-  ctx.fillRect(90, 214, 24, 30);
-
-  // Árvores.
-  for (const [x, y, size] of [[230, 210, 26], [284, 228, 20], [520, 206, 30], [570, 232, 22]]) {
-    ctx.fillStyle = "#5b3a29";
-    ctx.fillRect(x - 3, y, 6, 26);
-    ctx.fillStyle = "#15803d";
-    ctx.beginPath();
-    ctx.arc(x, y - 8, size, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // NPC.
-  const npcX = 500;
-  const npcY = 210 + Math.sin(time * 1.8) * 4;
-  ctx.fillStyle = "#a78bfa";
-  ctx.beginPath();
-  ctx.arc(npcX, npcY, 20, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#0b1020";
-  ctx.fillRect(npcX - 8, npcY - 4, 4, 4);
-  ctx.fillRect(npcX + 4, npcY - 4, 4, 4);
-  ctx.fillStyle = "#c4b5fd";
-  ctx.font = "12px system-ui";
-  ctx.textAlign = "center";
-  ctx.fillText("NPC", npcX, npcY + 38);
-
-  // Pet.
-  const petX = Number(pet.x) || 140;
-  const petY = (Number(pet.y) || 190) + Math.sin(time * 3) * 3;
-  const color = ELEMENT_COLORS[state.pet.element] || "#7dd3fc";
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(petX, petY, 22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,.9)";
-  ctx.beginPath();
-  ctx.arc(petX - 7, petY - 4, 5, 0, Math.PI * 2);
-  ctx.arc(petX + 7, petY - 4, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#0b1020";
-  ctx.beginPath();
-  ctx.arc(petX - 6, petY - 4, 2.2, 0, Math.PI * 2);
-  ctx.arc(petX + 8, petY - 4, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#e8eefc";
-  ctx.font = "bold 12px system-ui";
-  ctx.textAlign = "center";
-  ctx.fillText(state.pet.name, petX, petY + 40);
-
-  requestAnimationFrame(drawWorld);
-}
-
-function setupMovement() {
-  const canvas = $("petWorld");
-  if (!canvas || !state.pet) return;
-  let moving = false;
-  const move = () => {
-    if (state.busy || !state.pet || state.keys.size === 0) {
-      moving = false;
-      return;
-    }
-    const location = state.pet.location || { x: 140, y: 190 };
-    let { x, y } = location;
-    if (state.keys.has("arrowleft") || state.keys.has("a")) x -= 5;
-    if (state.keys.has("arrowright") || state.keys.has("d")) x += 5;
-    if (state.keys.has("arrowup") || state.keys.has("w")) y -= 5;
-    if (state.keys.has("arrowdown") || state.keys.has("s")) y += 5;
-    state.pet.location = {
-      ...location,
-      x: Math.max(28, Math.min(canvas.width - 28, x)),
-      y: Math.max(142, Math.min(canvas.height - 28, y))
-    };
-    requestAnimationFrame(move);
-  };
-  document.addEventListener("keydown", (event) => {
-    const key = event.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", "arrowdown", "w", "a", "s", "d"].includes(key)) {
-      state.keys.add(key);
-      event.preventDefault();
-      if (!moving) {
-        moving = true;
-        requestAnimationFrame(move);
-      }
-    }
-  });
-  document.addEventListener("keyup", (event) => state.keys.delete(event.key.toLowerCase()));
-}
-
 function renderChallengePanel(html) {
   const panel = $("challengePanel");
   if (panel) panel.innerHTML = html;
@@ -498,9 +362,8 @@ function setupOnline() {
 if (state.pet) {
   renderPet();
   setupActions();
-  setupMovement();
   setupOnline();
-  requestAnimationFrame(drawWorld);
+  window.startPetWorld?.(state, ELEMENT_COLORS);
 } else {
   setupCreate();
 }

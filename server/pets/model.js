@@ -26,8 +26,8 @@ const PetSchema = new mongoose.Schema(
     inventory: [{ id: String, name: String, qty: Number }],
     location: {
       map: { type: String, default: "vila" },
-      x: { type: Number, default: 140 },
-      y: { type: Number, default: 190 }
+      x: { type: Number, default: 760 },
+      y: { type: Number, default: 500 }
     },
     cooldowns: { type: Object, default: {} },
     wins: { type: Number, default: 0 },

@@ -393,7 +393,15 @@ test("gate test user can create and use a pet without an account", async () => {
   const fed = await agent.post("/api/pets/action").send({ action: "feed" });
   assert.equal(fed.status, 200);
 
+  const moved = await agent.post("/api/pets/location").send({ map: "floresta", x: 300, y: 400 });
+  assert.equal(moved.status, 200);
+  assert.deepEqual(moved.body.location, { map: "floresta", x: 300, y: 400 });
+
   const me = await agent.get("/api/pets/me");
   assert.equal(me.status, 200);
   assert.equal(me.body.pet.name, "Teste");
+  assert.equal(me.body.pet.location.map, "floresta");
+
+  const invalid = await agent.post("/api/pets/location").send({ map: "marte", x: 300, y: 400 });
+  assert.equal(invalid.status, 400);
 });

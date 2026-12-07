@@ -78,7 +78,7 @@ export function createStarterPet({ name, element = "electric" } = {}) {
     },
     skills: STARTER_SKILLS[safeElement].map((skill) => ({ ...skill })),
     inventory: [],
-    location: { map: "vila", x: 140, y: 190 },
+    location: { map: "vila", x: 760, y: 500 },
     cooldowns: {},
     wins: 0,
     losses: 0
