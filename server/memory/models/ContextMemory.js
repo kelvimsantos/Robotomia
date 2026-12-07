@@ -11,6 +11,7 @@ import mongoose from "mongoose";
 const ContextMemorySchema = new mongoose.Schema(
   {
     tag: { type: String, required: true, index: true },        // assunto/etiqueta
+    tagKey: { type: String, default: "", index: true },         // assunto normalizado p/ busca
     summary: { type: String, required: true },                 // resumo do contexto completo
     fullContext: { type: mongoose.Schema.Types.Mixed, default: {} },
     mood: {
@@ -29,6 +30,7 @@ const ContextMemorySchema = new mongoose.Schema(
 );
 
 ContextMemorySchema.index({ tag: 1, date: -1 });
+ContextMemorySchema.index({ tagKey: 1, date: -1 });
 ContextMemorySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.model("ContextMemory", ContextMemorySchema);

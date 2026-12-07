@@ -18,6 +18,7 @@ import {
 } from "./core/personality.js";
 import { resolvePersona } from "./core/persona.js";
 import { chooseAnimation } from "./core/animationDirector.js";
+import { buildIdleThought } from "./core/idleMind.js";
 import {
   voiceSummary, voicePromptSection, normalizeVoice, voicePreviewSample
 } from "./core/voiceStyle.js";
@@ -255,6 +256,50 @@ const setupApp = async () => {
         identity: getIdentity()
       });
       res.json({ success: true, voice: voiceSummary({ voice, mood }) });
+    });
+
+    // 💭 Ronda proativa: pensamento curto quando o usuário fica em silêncio
+    const idleCooldowns = new Map();
+    app.post("/api/idle-thought", async (req, res) => {
+      if (process.env.IDLE_THOUGHT_ENABLED === "false") {
+        return res.json({ success: false, reason: "disabled" });
+      }
+      const key = req.ip || req.socket?.remoteAddress || "local";
+      const now = Date.now();
+      const cooldown = Number(process.env.IDLE_THOUGHT_COOLDOWN_MS || 15000);
+      if (now - (idleCooldowns.get(key) || 0) < cooldown) {
+        return res.status(429).json({ success: false, reason: "cooldown" });
+      }
+      try {
+        let recent = getRecentInteractions(10);
+        if (!recent.length) {
+          const fromDb = await loadRecentInteractionsFromDb(10);
+          recent = (fromDb || []).map((item) => ({
+            topics: item.topics || [],
+            user: item.user,
+            bot: item.bot,
+            timestamp: item.createdAt
+          }));
+        }
+        const thought = buildIdleThought({
+          mood: getEmotionState(),
+          personality: getPersonality(),
+          knownTopics: getKnownTopics(),
+          recent,
+          lastTopics: Array.isArray(req.body?.lastTopics) ? req.body.lastTopics : []
+        });
+        if (!thought) return res.json({ success: false, reason: "no-topic" });
+        idleCooldowns.set(key, now);
+        if (idleCooldowns.size > 200) {
+          const cutoff = now - 10 * 60 * 1000;
+          for (const [id, at] of idleCooldowns.entries()) {
+            if (at < cutoff) idleCooldowns.delete(id);
+          }
+        }
+        res.json({ success: true, ...thought });
+      } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+      }
     });
 
     // 🎭 Adiciona/remove gostos, desgostos e traços na tela do robô

@@ -8,7 +8,8 @@
     "dev": "nodemon server/index.js",
     "start": "node server/index.js",
     "test": "node --test",
-    "backfill:retention": "node scripts/backfill-retention.js"
+    "backfill:retention": "node scripts/backfill-retention.js",
+    "backfill:topics": "node scripts/backfill-topic-keys.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

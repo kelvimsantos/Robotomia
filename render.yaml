@@ -45,6 +45,10 @@ services:
         value: "30"
       - key: MEMORY_CONTEXT_RETENTION_DAYS
         value: "90"
+      - key: IDLE_THOUGHT_ENABLED
+        value: "true"
+      - key: IDLE_THOUGHT_COOLDOWN_MS
+        value: "15000"
       - key: ALLOW_PRIVATE_DB_HOSTS
         value: "false"
       - key: ALLOW_PRIVATE_AI_HOSTS

@@ -40,6 +40,7 @@ const DailyMemorySchema = new mongoose.Schema({
 
   // 🧠 Memória geral do dia: assuntos e uma frase natural para lembrar/buscar.
   topics: { type: [String], default: [] },
+  topicKeys: { type: [String], default: [] },
   summary: { type: String, default: "" },
 
   metadata: {
@@ -58,5 +59,6 @@ const DailyMemorySchema = new mongoose.Schema({
 DailyMemorySchema.index({ date: 1 }, { unique: true });
 // Busca da memória geral por assunto, mais recente primeiro.
 DailyMemorySchema.index({ topics: 1, date: -1 });
+DailyMemorySchema.index({ topicKeys: 1, date: -1 });
 
 export default mongoose.model("DailyMemory", DailyMemorySchema);

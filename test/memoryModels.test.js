@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import InteractionMemory from "../server/memory/models/InteractionMemory.js";
 import ContextMemory from "../server/memory/models/ContextMemory.js";
 import DailyMemory from "../server/memory/models/DailyMemory.js";
+import ImportantMemory from "../server/memory/models/ImportantMemory.js";
 import { summarizePendingDays } from "../server/memory/dailySummary.js";
 
 function hasIndex(schema, field, predicate = () => true) {
@@ -23,6 +24,18 @@ test("daily model: date is unique to keep one summary per day", () => {
 
 test("daily model: subjects are indexed with date for search", () => {
   assert.ok(DailyMemory.schema.indexes().some(([keys]) => keys.topics === 1 && keys.date === -1));
+});
+
+test("interaction model: topic keys are indexed with date for fast subject search", () => {
+  assert.ok(InteractionMemory.schema.indexes().some(([keys]) => keys.topicKeys === 1 && keys.createdAt === -1));
+});
+
+test("context model: normalized tag key is indexed with date", () => {
+  assert.ok(ContextMemory.schema.indexes().some(([keys]) => keys.tagKey === 1 && keys.date === -1));
+});
+
+test("important model: topic keys are indexed with date", () => {
+  assert.ok(ImportantMemory.schema.indexes().some(([keys]) => keys.topicKeys === 1 && keys.createdAt === -1));
 });
 
 test("daily worker: does nothing (no DB calls) when Mongo is not connected", async () => {

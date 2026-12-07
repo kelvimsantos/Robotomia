@@ -15,6 +15,7 @@ const ImportantMemorySchema = new mongoose.Schema(
       energy: { type: Number, default: 50 }
     },
     topics: { type: [String], default: [] },
+    topicKeys: { type: [String], default: [] },
     sourceId: { type: mongoose.Schema.Types.ObjectId }, // registro original em interactionmemories
     reason: { type: String, default: "auto" },          // manual | auto
     createdAt: { type: Date, default: Date.now }        // DATA original do momento
@@ -24,5 +25,6 @@ const ImportantMemorySchema = new mongoose.Schema(
 
 ImportantMemorySchema.index({ createdAt: -1 });
 ImportantMemorySchema.index({ topics: 1 });
+ImportantMemorySchema.index({ topicKeys: 1, createdAt: -1 });
 
 export default mongoose.model("ImportantMemory", ImportantMemorySchema);

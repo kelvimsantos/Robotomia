@@ -4,6 +4,7 @@ console.log('✅ script.js carregado');
 // Última resposta do robô (usada pelo botão de ouvir / TTS)
 let lastReplyText = '';
 let lastMood = null;
+let isSending = false;
 
 // ============ FUNÇÃO PRINCIPAL DE ENVIAR ============
 function chatDisplayName() {
@@ -12,16 +13,16 @@ function chatDisplayName() {
   return name && name !== '…' ? name : 'Luna';
 }
 
-function appendChatMessage(role, text, { typing = false } = {}) {
+function appendChatMessage(role, text, { typing = false, idle = false } = {}) {
   const log = document.getElementById('chatLog');
   if (!log) return null;
 
   const wrap = document.createElement('div');
-  wrap.className = `chatMessage ${role}${typing ? ' typing' : ''}`;
+  wrap.className = `chatMessage ${role}${typing ? ' typing' : ''}${idle ? ' idle' : ''}`;
 
   const author = document.createElement('span');
   author.className = 'chatAuthor';
-  author.textContent = role === 'user' ? 'Você' : chatDisplayName();
+  author.textContent = role === 'user' ? 'Você' : idle ? `💭 ${chatDisplayName()}` : chatDisplayName();
 
   const bubble = document.createElement('div');
   bubble.className = 'chatBubble';
@@ -58,6 +59,9 @@ window.send = async function() {
   }
 
   console.log('📤 Enviando:', message);
+  isSending = true;
+  idleAttempts = 0;
+  clearIdleTimer();
   stopSpeaking();
   appendChatMessage('user', message);
   input.value = '';
@@ -111,6 +115,9 @@ window.send = async function() {
     if (responseEl) responseEl.textContent = fallback;
     lastReplyText = '';
     updateSpeakButton();
+  } finally {
+    isSending = false;
+    if (idleSetupDone) scheduleIdleThought();
   }
 };
 // ============ CARGA EL ESTADO GUARDADO (front siempre sincronizado) ============
@@ -1094,6 +1101,98 @@ window.removeBodyModel = async function () {
   }
 };
 
+// ============ RONDA PROATIVA ============
+let idleSetupDone = false;
+let idleTimer = null;
+let idleAttempts = 0;
+let idleInFlight = false;
+const idleTopicsSeen = [];
+const IDLE_MAX_ATTEMPTS = 3;
+
+function idleEnabled() {
+  const el = document.getElementById('idleThoughts');
+  return !!(el && el.checked);
+}
+
+function clearIdleTimer() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+}
+
+function scheduleIdleThought(delayMs) {
+  clearIdleTimer();
+  if (!idleSetupDone || !idleEnabled() || document.hidden || isSending) return;
+  if (idleAttempts >= IDLE_MAX_ATTEMPTS) return;
+  const base = idleAttempts === 0
+    ? 30000 + Math.random() * 30000
+    : 90000 + Math.random() * 60000;
+  idleTimer = setTimeout(fireIdleThought, Number.isFinite(delayMs) ? delayMs : base);
+}
+
+async function fireIdleThought() {
+  if (!idleSetupDone || !idleEnabled() || document.hidden || isSending || idleInFlight) return;
+  idleInFlight = true;
+  try {
+    const res = await fetch('/api/idle-thought', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lastTopics: idleTopicsSeen.slice(-5) })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data.success) {
+      if (data.reason !== 'cooldown') idleAttempts = IDLE_MAX_ATTEMPTS;
+      return;
+    }
+    idleAttempts += 1;
+    idleTopicsSeen.push(data.topic);
+    if (idleTopicsSeen.length > 5) idleTopicsSeen.shift();
+    appendChatMessage('bot', data.reply, { idle: true });
+    lastReplyText = data.reply;
+    updateSpeakButton();
+    if (data.animation && autoAnimationEnabled()) {
+      applyAnimation(data.animation, { name: data.animation, source: 'ronda' });
+    }
+    if (isAutoSpeakEnabled()) speakText(data.reply, lastMood);
+  } catch (error) {
+    console.warn('💭 Ronda indisponível:', error.message);
+    idleAttempts += 1;
+  } finally {
+    idleInFlight = false;
+    if (idleAttempts < IDLE_MAX_ATTEMPTS) scheduleIdleThought();
+  }
+}
+
+function noteIdleActivity({ reset = false } = {}) {
+  if (reset) idleAttempts = 0;
+  if (!idleSetupDone) return;
+  clearIdleTimer();
+  scheduleIdleThought();
+}
+
+function setupIdleThoughts() {
+  const toggle = document.getElementById('idleThoughts');
+  if (!toggle) return;
+  idleSetupDone = true;
+  try {
+    if (localStorage.getItem('luna_idle_thoughts') === '0') toggle.checked = false;
+  } catch {}
+  toggle.addEventListener('change', () => {
+    try {
+      localStorage.setItem('luna_idle_thoughts', toggle.checked ? '1' : '0');
+    } catch {}
+    idleAttempts = 0;
+    if (toggle.checked) scheduleIdleThought();
+    else clearIdleTimer();
+  });
+  const input = document.getElementById('input');
+  if (input) input.addEventListener('input', () => noteIdleActivity({ reset: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearIdleTimer();
+    else scheduleIdleThought();
+  });
+  scheduleIdleThought();
+}
+
 // ============ INICIALIZAÇÃO ============
 document.addEventListener('DOMContentLoaded', () => {
   console.log('📄 DOM carregado - LunaTech pronta');
@@ -1118,6 +1217,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Carga o estado emocional real guardado (contexto → front) sin esperar al primer chat
   loadCurrentState();
   loadMemoryPanel();
+  setupIdleThoughts();
   
   // Adiciona estilos CSS dinâmicos
   const style = document.createElement('style');

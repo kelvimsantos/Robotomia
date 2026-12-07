@@ -12,6 +12,7 @@ import {
   expiryForRetention
 } from "./retention.js";
 import { normalizePreferenceValue } from "../core/preferences.js";
+import { topicKey, topicKeys } from "../core/topicKey.js";
 
 // ---------- INTERAÇÕES (momentos) ----------
 
@@ -24,6 +25,7 @@ export async function saveInteractionToDb({ user, bot, emotion, mood, topics = [
       emotion: emotion || "NEUTRAL",
       mood: mood || { happiness: 50, stress: 50, energy: 50 },
       topics,
+      topicKeys: topicKeys(topics),
       important: false,
       expiresAt: expiryForRetention(interactionRetentionDays())
     });
@@ -126,6 +128,7 @@ export async function markAsImportant(id, reason = "manual") {
         emotion: source.emotion,
         mood: source.mood,
         topics: source.topics || [],
+        topicKeys: source.topicKeys || topicKeys(source.topics || []),
         sourceId: source._id,
         reason,
         createdAt: source.createdAt // preserva a DATA original do momento
@@ -240,6 +243,7 @@ export async function saveContextMemory({ tag, summary, fullContext = {}, mood =
 function buildContextDoc({ tag, summary, fullContext = {}, mood = null, date = new Date(), sourceIds = [], important = false }) {
   return {
     tag: String(tag).toLowerCase().trim().slice(0, 60),
+    tagKey: topicKey(tag),
     summary: String(summary).slice(0, 500),
     fullContext: important ? (fullContext || {}) : {},
     mood: mood || { happiness: 50, stress: 50, energy: 50, emotion: "NEUTRAL" },
@@ -268,10 +272,12 @@ export async function saveContextMemoriesBatch(items = []) {
 export async function loadContextMemoriesByTags(tags, limit = 4) {
   try {
     if (!Array.isArray(tags) || tags.length === 0) return [];
-    const pattern = tags
-      .map((t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("|");
-    return await ContextMemory.find({ tag: { $regex: new RegExp(pattern, "i") } })
+    const keys = topicKeys(tags);
+    const exact = tags.map((t) => String(t).toLowerCase().trim()).filter(Boolean);
+    if (!keys.length) return [];
+    return await ContextMemory.find({
+      $or: [{ tagKey: { $in: keys } }, { tag: { $in: exact } }]
+    })
       .sort({ date: -1 })
       .limit(limit)
       .lean();
@@ -285,7 +291,10 @@ export async function loadContextMemoriesByTags(tags, limit = 4) {
 export async function loadContextMemoryByTag(tag, limit = 3) {
   try {
     if (!tag) return [];
-    return await ContextMemory.find({ tag: String(tag).toLowerCase().trim() })
+    const exact = String(tag).toLowerCase().trim();
+    return await ContextMemory.find({
+      $or: [{ tagKey: topicKey(tag) }, { tag: exact }]
+    })
       .sort({ date: -1 })
       .limit(limit)
       .lean();
@@ -299,10 +308,12 @@ export async function loadContextMemoryByTag(tag, limit = 3) {
 export async function loadImportantMemoriesByTags(tags, limit = 4) {
   try {
     if (!Array.isArray(tags) || tags.length === 0) return [];
-    const pattern = tags
-      .map((t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("|");
-    return await ImportantMemory.find({ topics: { $regex: new RegExp(pattern, "i") } })
+    const keys = topicKeys(tags);
+    const exact = tags.map((t) => String(t).toLowerCase().trim()).filter(Boolean);
+    if (!keys.length) return [];
+    return await ImportantMemory.find({
+      $or: [{ topicKeys: { $in: keys } }, { topics: { $in: exact } }]
+    })
       .sort({ createdAt: -1 })
       .limit(limit)
       .lean();
@@ -366,7 +377,10 @@ export async function loadRelevantDailyMemories(tags = [], limit = 2) {
   try {
     const clean = [...new Set((Array.isArray(tags) ? tags : []).map(normalizePreferenceValue).filter(Boolean))];
     if (clean.length === 0) return [];
-    return await DailyMemory.find({ topics: { $in: clean } })
+    const keys = topicKeys(clean);
+    return await DailyMemory.find({
+      $or: [{ topicKeys: { $in: keys } }, { topics: { $in: clean } }]
+    })
       .sort({ date: -1 })
       .limit(limit)
       .lean();
@@ -380,14 +394,19 @@ export async function loadRelevantDailyMemories(tags = [], limit = 2) {
 export async function searchDailyMemories({ topic, q, date, from, to, limit = 10 } = {}) {
   try {
     const filter = {};
-    if (topic) filter.topics = normalizePreferenceValue(topic);
-    if (q) filter.summary = new RegExp(escapeRegex(q), "i");
+    const clauses = [];
+    if (topic) {
+      const exact = normalizePreferenceValue(topic);
+      clauses.push({ $or: [{ topicKeys: topicKey(topic) }, { topics: exact }] });
+    }
+    if (q) clauses.push({ summary: new RegExp(escapeRegex(q), "i") });
     if (date) filter.date = date;
     else if (from || to) {
       filter.date = {};
       if (from) filter.date.$gte = from;
       if (to) filter.date.$lte = to;
     }
+    if (clauses.length) filter.$and = clauses;
     return await DailyMemory.find(filter).sort({ date: -1 }).limit(limit).lean();
   } catch (error) {
     console.error("❌ Erro ao buscar resumos diários:", error.message);
@@ -458,19 +477,26 @@ export async function searchMemory({ q, topic, date, from, to, limit = 10 } = {}
   const rx = q ? new RegExp(escapeRegex(q), "i") : null;
   const range = dateRange({ date, from, to });
 
+  const keyValue = topicValue ? topicKey(topicValue) : null;
   const interactionFilter = {};
-  if (topicValue) interactionFilter.topics = topicValue;
-  if (rx) interactionFilter.$or = [{ user: rx }, { bot: rx }];
+  const interactionClauses = [];
+  if (topicValue) interactionClauses.push({ $or: [{ topics: topicValue }, { topicKeys: keyValue }] });
+  if (rx) interactionClauses.push({ $or: [{ user: rx }, { bot: rx }] });
+  if (interactionClauses.length) interactionFilter.$and = interactionClauses;
   if (range) interactionFilter.createdAt = range;
 
   const contextFilter = {};
-  if (topicValue) contextFilter.tag = topicValue;
-  if (rx) contextFilter.summary = rx;
+  const contextClauses = [];
+  if (topicValue) contextClauses.push({ $or: [{ tag: topicValue }, { tagKey: keyValue }] });
+  if (rx) contextClauses.push({ summary: rx });
+  if (contextClauses.length) contextFilter.$and = contextClauses;
   if (range) contextFilter.date = range;
 
   const importantFilter = {};
-  if (topicValue) importantFilter.topics = topicValue;
-  if (rx) importantFilter.$or = [{ user: rx }, { bot: rx }];
+  const importantClauses = [];
+  if (topicValue) importantClauses.push({ $or: [{ topics: topicValue }, { topicKeys: keyValue }] });
+  if (rx) importantClauses.push({ $or: [{ user: rx }, { bot: rx }] });
+  if (importantClauses.length) importantFilter.$and = importantClauses;
   if (range) importantFilter.createdAt = range;
 
   const [interactions, contexts, important, daily] = await Promise.all([

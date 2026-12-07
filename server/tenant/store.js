@@ -1,6 +1,7 @@
 // server/tenant/store.js
 // 🗄️ Persistência isolada: cada conta usa a própria conexão Mongo.
 import mongoose from "mongoose";
+import { topicKeys } from "../core/topicKey.js";
 
 const InteractionSchema = new mongoose.Schema(
   {
@@ -10,6 +11,7 @@ const InteractionSchema = new mongoose.Schema(
     emotion: { type: String, default: "NEUTRAL" },
     mood: { type: Object, default: {} },
     topics: { type: [String], default: [] },
+    topicKeys: { type: [String], default: [] },
     source: { type: String, default: "tenant" },
     createdAt: { type: Date, default: Date.now, index: true },
     expiresAt: { type: Date, required: true }
@@ -18,6 +20,7 @@ const InteractionSchema = new mongoose.Schema(
 );
 InteractionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 InteractionSchema.index({ tenantId: 1, createdAt: -1 });
+InteractionSchema.index({ tenantId: 1, topicKeys: 1, createdAt: -1 });
 
 const StateSchema = new mongoose.Schema(
   {
@@ -69,7 +72,11 @@ export async function createTenantStore(uri, tenantId) {
       );
     },
     async addInteraction(interaction) {
-      await Interaction.create({ ...interaction, tenantId });
+      await Interaction.create({
+        ...interaction,
+        topicKeys: topicKeys(interaction?.topics || []),
+        tenantId
+      });
     },
     async recent(limit = 6) {
       const docs = await Interaction.find({ tenantId })

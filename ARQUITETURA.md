@@ -42,6 +42,14 @@ Implementado:
 - **front de memória**: painel 🧠 com gostos/desgostos, memória geral (data + assuntos +
   frase) e busca agrupada em `/api/memory/search`; a boca também reage ao humor
   (feliz, estressada, cansada, neutra);
+- **ronda proativa**: depois de 30–60s sem mensagem, a tela principal pede um
+  pensamento curto a `POST /api/idle-thought`. Com humor bom, ela escolhe um
+  assunto com `likeness >= 55` (ou um gosto) e relaciona com os assuntos recentes;
+  com humor ruim, escolhe um desgosto que apareceu nas últimas conversas. Há
+  limite de 3 tentativas sem resposta, pausa com aba oculta e toggle 💭 no front;
+- **chaves de assunto**: `topicKeys`/`tagKey` guardam a versão sem acento e sem
+  pontuação para busca por `$in` com índice, mantendo o texto original para exibir;
+  documentos antigos podem ser preenchidos com `npm run backfill:topics`;
 - **backfill de TTL**: `npm run backfill:retention` (ou `-- --dry-run`) preenche
   `expiresAt` em documentos antigos a partir do `createdAt`, sem tocar nos importantes;
 - **corpo 3D configurável**: janela ⚙️ para enviar/substituir um modelo ativo

@@ -744,3 +744,17 @@ button.danger:hover {
   white-space: nowrap;
 }
 .memSearch > input[type="range"] { min-width: 90px; }
+.idleToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.idleToggle input { width: auto; margin: 0; }
+.chatMessage.idle .chatBubble {
+  border-style: dashed;
+  font-style: italic;
+  opacity: 0.92;
+}

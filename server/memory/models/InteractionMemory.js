@@ -14,6 +14,7 @@ const InteractionMemorySchema = new mongoose.Schema(
       energy: { type: Number, default: 50 }
     },
     topics: { type: [String], default: [] },
+    topicKeys: { type: [String], default: [] },
     important: { type: Boolean, default: false },
     // 🧹 TTL: quando definido, o Mongo apaga o documento na data indicada.
     // Momentos importantes têm este campo removido e nunca expiram.
@@ -23,6 +24,7 @@ const InteractionMemorySchema = new mongoose.Schema(
 );
 
 InteractionMemorySchema.index({ createdAt: -1 });
+InteractionMemorySchema.index({ topicKeys: 1, createdAt: -1 });
 // expireAfterSeconds: 0 => expira exatamente em `expiresAt`.
 InteractionMemorySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 

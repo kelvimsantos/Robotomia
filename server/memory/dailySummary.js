@@ -14,6 +14,7 @@ import InteractionMemory from "./models/InteractionMemory.js";
 import DailyMemory from "./models/DailyMemory.js";
 import { saveDailyMemoryIfAbsent } from "./persistence.js";
 import { normalizePreferenceValue } from "../core/preferences.js";
+import { topicKeys } from "../core/topicKey.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HIGHLIGHT_LIMIT = 10;
@@ -86,6 +87,7 @@ export function buildDailySummary({ date, count = 0, mood = {}, firstInteraction
     highlights: (Array.isArray(highlights) ? highlights : []).map(toHighlight),
     personalityChanges: { likesAdded: [], dislikesAdded: [] },
     topics: cleanTopics,
+    topicKeys: topicKeys(cleanTopics),
     summary: summary || composeDailySummary({ topics: cleanTopics, mood: moodSummary, count: toNumber(count), importantCount: important }),
     metadata: {
       interactionCount: toNumber(count),
