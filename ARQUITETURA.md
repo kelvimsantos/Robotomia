@@ -16,6 +16,8 @@
   fonte, NPCs e colisão; portais levam a Floresta, Lago, Arena e Laboratório;
 - a posição é salva em `/api/pets/location` com debounce de 2,5 s para não
   sobrecarregar o Mongo free;
+- no mobile o controle padrão é um analógico virtual; o jogador pode alternar
+  para D-pad e a escolha fica salva no navegador;
 - o próximo passo é presença em tempo real e convites por sala.
 
 ## 0. Estado atual da memória (plano gratuito)

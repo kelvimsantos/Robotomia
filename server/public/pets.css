@@ -161,3 +161,29 @@ body.petPage {
   .worldBottom { flex-direction: column; align-items: stretch; }
   .worldControls { align-self: center; }
 }
+
+.worldControlCluster { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.worldJoystick { display: none; touch-action: none; user-select: none; }
+.worldJoystick.is-visible { display: block; }
+.joystickBase {
+  position: relative; width: 112px; height: 112px; border-radius: 50%;
+  border: 1px solid rgba(125,211,252,.45); touch-action: none; user-select: none;
+  background: radial-gradient(circle at 50% 42%, rgba(125,211,252,.18), rgba(11,16,32,.78) 66%);
+  box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 8px 20px rgba(0,0,0,.28);
+}
+.joystickBase::before {
+  content: ""; position: absolute; inset: 13px; border-radius: 50%;
+  border: 1px dashed rgba(125,211,252,.25);
+}
+.joystickKnob {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 50%; border: 1px solid rgba(224,242,254,.7);
+  background: radial-gradient(circle at 35% 28%, #e0f2fe, #38bdf8 55%, #0369a1);
+  box-shadow: 0 5px 14px rgba(0,0,0,.45); pointer-events: none;
+}
+.worldControls.is-hidden { display: none; }
+.controlModeBtn { font-size: .72rem; padding: 8px 10px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .worldControlCluster { width: 100%; justify-content: space-between; }
+  .worldHint { font-size: .76rem; }
+}

@@ -4,6 +4,7 @@ const state = {
   pet: window.__PET__ || null,
   busy: false,
   keys: new Set(),
+  stick: { x: 0, y: 0, active: false },
   startedAt: performance.now(),
   challengePoll: null
 };

@@ -95,7 +95,8 @@
     nearNpc: null,
     dialogueTimer: null,
     saveTimer: null,
-    transitioning: false
+    transitioning: false,
+    controlMode: "buttons"
   };
 
   const worldMap = () => MAPS[world.map] || MAPS.vila;
@@ -181,10 +182,16 @@
     }
     let dx = 0;
     let dy = 0;
-    if (state.keys.has("arrowleft") || state.keys.has("a")) dx -= 1;
-    if (state.keys.has("arrowright") || state.keys.has("d")) dx += 1;
-    if (state.keys.has("arrowup") || state.keys.has("w")) dy -= 1;
-    if (state.keys.has("arrowdown") || state.keys.has("s")) dy += 1;
+    const stick = state.stick;
+    if (stick?.active && Math.hypot(stick.x, stick.y) > 0.12) {
+      dx = stick.x;
+      dy = stick.y;
+    } else {
+      if (state.keys.has("arrowleft") || state.keys.has("a")) dx -= 1;
+      if (state.keys.has("arrowright") || state.keys.has("d")) dx += 1;
+      if (state.keys.has("arrowup") || state.keys.has("w")) dy -= 1;
+      if (state.keys.has("arrowdown") || state.keys.has("s")) dy += 1;
+    }
     if (!dx && !dy) {
       world.player.moving = false;
       return;
@@ -435,6 +442,81 @@
     }
   }
 
+  function resetStick() {
+    if (!state) return;
+    state.stick = { x: 0, y: 0, active: false };
+    const knob = document.getElementById("joystickKnob");
+    if (knob) knob.style.transform = "translate(0, 0)";
+  }
+
+  function applyControlMode(mode) {
+    world.controlMode = mode === "analog" ? "analog" : "buttons";
+    const joystick = document.getElementById("worldJoystick");
+    const buttons = document.querySelector(".worldControls");
+    const toggle = document.getElementById("controlModeBtn");
+    joystick?.classList.toggle("is-visible", world.controlMode === "analog");
+    buttons?.classList.toggle("is-hidden", world.controlMode === "analog");
+    if (toggle) {
+      toggle.textContent = world.controlMode === "analog" ? "🔘 Botões" : "🕹️ Analógico";
+      toggle.setAttribute("aria-pressed", world.controlMode === "analog" ? "true" : "false");
+    }
+    if (world.controlMode !== "analog") resetStick();
+    try { localStorage.setItem("lunaPetControl", world.controlMode); } catch {}
+  }
+
+  function setupControlMode() {
+    const touch = window.matchMedia?.("(pointer: coarse)")?.matches || navigator.maxTouchPoints > 0;
+    let saved = "";
+    try { saved = localStorage.getItem("lunaPetControl") || ""; } catch {}
+    applyControlMode(saved || (touch ? "analog" : "buttons"));
+    document.getElementById("controlModeBtn")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      applyControlMode(world.controlMode === "analog" ? "buttons" : "analog");
+    });
+  }
+
+  function setupJoystick() {
+    const base = document.getElementById("joystickBase");
+    const knob = document.getElementById("joystickKnob");
+    if (!base || !knob || !state) return;
+    const max = 34;
+    let pointerId = null;
+
+    const update = (event) => {
+      const rect = base.getBoundingClientRect();
+      let dx = event.clientX - (rect.left + rect.width / 2);
+      let dy = event.clientY - (rect.top + rect.height / 2);
+      const length = Math.hypot(dx, dy);
+      if (length > max) {
+        dx = (dx / length) * max;
+        dy = (dy / length) * max;
+      }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      state.stick = { x: dx / max, y: dy / max, active: true };
+    };
+
+    base.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      pointerId = event.pointerId;
+      try { base.setPointerCapture?.(pointerId); } catch {}
+      update(event);
+    });
+    base.addEventListener("pointermove", (event) => {
+      if (!state.stick?.active) return;
+      event.preventDefault();
+      update(event);
+    });
+    const end = (event) => {
+      if (pointerId !== null && event.pointerId !== pointerId) return;
+      pointerId = null;
+      resetStick();
+    };
+    base.addEventListener("pointerup", end);
+    base.addEventListener("pointercancel", end);
+    base.addEventListener("lostpointercapture", end);
+    base.addEventListener("contextmenu", (event) => event.preventDefault());
+  }
+
   function setupInput() {
     document.addEventListener("keydown", (event) => {
       const target = event.target;
@@ -450,7 +532,10 @@
       }
     });
     document.addEventListener("keyup", (event) => state.keys.delete(event.key.toLowerCase()));
-    window.addEventListener("blur", () => state.keys.clear());
+    window.addEventListener("blur", () => {
+      state.keys.clear();
+      resetStick();
+    });
     document.querySelector('[data-action="interact"]')?.addEventListener("click", (event) => {
       event.preventDefault();
       interact();
@@ -464,6 +549,8 @@
       button.addEventListener("pointerleave", up);
       button.addEventListener("pointercancel", up);
     });
+    setupJoystick();
+    setupControlMode();
   }
 
   function loop(time) {
@@ -479,7 +566,8 @@
     map: world.map,
     x: Math.round(world.player.x),
     y: Math.round(world.player.y),
-    nearNpc: world.nearNpc?.name || null
+    nearNpc: world.nearNpc?.name || null,
+    controlMode: world.controlMode
   });
 
   window.startPetWorld = (petState, elementColors) => {

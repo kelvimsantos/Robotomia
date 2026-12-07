@@ -70,12 +70,20 @@
           </div>
           <div class="worldBottom">
             <div id="worldHint" class="worldHint">Setas/WASD para andar · E para conversar · portais levam a outras áreas</div>
-            <div class="worldControls" aria-label="Controles de movimento">
-              <button type="button" data-dir="arrowup" aria-label="Subir">▲</button>
-              <button type="button" data-dir="arrowleft" aria-label="Esquerda">◀</button>
-              <button type="button" data-dir="arrowdown" aria-label="Descer">▼</button>
-              <button type="button" data-dir="arrowright" aria-label="Direita">▶</button>
-              <button type="button" data-action="interact" aria-label="Conversar">E</button>
+            <div class="worldControlCluster">
+              <div id="worldJoystick" class="worldJoystick" aria-label="Analógico de movimento">
+                <div id="joystickBase" class="joystickBase">
+                  <div id="joystickKnob" class="joystickKnob"></div>
+                </div>
+              </div>
+              <div class="worldControls" aria-label="Botões de movimento">
+                <button type="button" data-dir="arrowup" aria-label="Subir">▲</button>
+                <button type="button" data-dir="arrowleft" aria-label="Esquerda">◀</button>
+                <button type="button" data-dir="arrowdown" aria-label="Descer">▼</button>
+                <button type="button" data-dir="arrowright" aria-label="Direita">▶</button>
+                <button type="button" data-action="interact" aria-label="Conversar">E</button>
+              </div>
+              <button id="controlModeBtn" class="button ghost controlModeBtn" type="button" aria-label="Alternar entre analógico e botões">🔘 Botões</button>
             </div>
           </div>
         </div>
