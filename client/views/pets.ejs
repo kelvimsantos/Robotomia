@@ -65,6 +65,7 @@
             <div class="worldHud">
               <span id="worldTitle">Vila Central</span>
               <span id="worldNpcHint" class="worldNpcHint"></span>
+              <span class="worldMeta"><span id="worldPlayers">👥 0</span><span id="worldWeather">☀️ Limpo</span><span id="worldClock">08:00</span></span>
             </div>
             <div id="worldDialogue" class="worldDialogue" aria-live="polite"></div>
           </div>
@@ -84,6 +85,7 @@
                 <button type="button" data-action="interact" aria-label="Conversar">E</button>
               </div>
               <button id="controlModeBtn" class="button ghost controlModeBtn" type="button" aria-label="Alternar entre analógico e botões">🔘 Botões</button>
+              <button id="minimalBtn" class="button ghost controlModeBtn" type="button" aria-label="Alternar modo minimalista">🎨 Minimalista</button>
             </div>
           </div>
         </div>
@@ -147,7 +149,7 @@
   <% } else { %>
     <script>window.__PET__ = null;</script>
   <% } %>
-  <script src="/pets-world.js"></script>
-  <script src="/pets.js"></script>
+  <script src="/pets-world.js?v=8"></script>
+  <script src="/pets.js?v=8"></script>
 </body>
 </html>

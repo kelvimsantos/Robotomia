@@ -33,6 +33,10 @@
         { x: 620, y: 1000, name: "Dora", color: "#34d399", lines: ["A floresta é boa para achar peças raras.", "Seu pet parece curioso hoje."] },
         { x: 1330, y: 570, name: "Guarda", color: "#60a5fa", lines: ["A saída leste leva à arena.", "Mantenha seu pet alimentado antes de batalhar."] }
       ],
+      doors: [
+        { x: 278, y: 378, w: 44, h: 36, to: "casa", spawn: { x: 400, y: 470 }, label: "Casa" },
+        { x: 1148, y: 378, w: 44, h: 36, to: "loja", spawn: { x: 450, y: 470 }, label: "Loja" }
+      ],
       exits: [
         { x: 0, y: 530, w: 50, h: 140, to: "floresta", spawn: { x: 1320, y: 500 }, label: "Floresta" },
         { x: 1550, y: 530, w: 50, h: 140, to: "arena", spawn: { x: 120, y: 450 }, label: "Arena" },
@@ -68,7 +72,7 @@
       ground: "#4b5563", groundAlt: "#4e5967", path: "#9ca3af",
       paths: [{ x: 0, y: 400, w: 1200, h: 100 }, { x: 550, y: 0, w: 100, h: 900 }],
       rocks: [[200, 220, 60, 40], [980, 220, 60, 40], [200, 720, 60, 40], [980, 720, 60, 40]],
-      npcs: [{ x: 600, y: 300, name: "Mestre", color: "#f59e0b", lines: ["A arena é onde os laços viram histórias.", "Treine antes de desafiar outra conta."] }],
+      npcs: [{ x: 600, y: 300, name: "Mestre", color: "#f59e0b", action: "battle", lines: ["A arena é onde os laços viram histórias.", "Treine antes de desafiar outra conta."] }],
       exits: [{ x: 0, y: 390, w: 50, h: 120, to: "vila", spawn: { x: 1480, y: 600 }, label: "Vila" }]
     }),
     laboratorio: makeMap({
@@ -82,8 +86,52 @@
       rocks: [[420, 700, 40, 30], [760, 700, 40, 30]],
       npcs: [{ x: 600, y: 320, name: "Dra. Vex", color: "#c084fc", lines: ["Seu pet aprende com cada batalha.", "A ciência também precisa de carinho."] }],
       exits: [{ x: 560, y: 850, w: 80, h: 50, to: "vila", spawn: { x: 1290, y: 100 }, label: "Vila" }]
+    }),
+    casa: makeMap({
+      label: "Casa", width: 800, height: 600,
+      ground: "#7c5738", groundAlt: "#865f3d", path: "#c9a66b",
+      walls: [
+        { x: 0, y: 0, w: 800, h: 70, color: "#3f2a1a" },
+        { x: 0, y: 0, w: 60, h: 600, color: "#3f2a1a" },
+        { x: 740, y: 0, w: 60, h: 600, color: "#3f2a1a" },
+        { x: 0, y: 540, w: 340, h: 60, color: "#3f2a1a" },
+        { x: 460, y: 540, w: 340, h: 60, color: "#3f2a1a" }
+      ],
+      furniture: [
+        { x: 110, y: 120, w: 180, h: 100, color: "#7c3aed", label: "Cama" },
+        { x: 520, y: 130, w: 170, h: 80, color: "#b45309", label: "Mesa" },
+        { x: 600, y: 300, w: 80, h: 80, color: "#0e7490", label: "Baú" },
+        { x: 100, y: 330, w: 80, h: 120, color: "#475569", label: "Estante" }
+      ],
+      exits: [{ x: 340, y: 540, w: 120, h: 60, to: "vila", spawn: { x: 300, y: 430 }, label: "Sair" }]
+    }),
+    loja: makeMap({
+      label: "Loja", width: 900, height: 650,
+      ground: "#6b4f35", groundAlt: "#75573a", path: "#c9a66b",
+      walls: [
+        { x: 0, y: 0, w: 900, h: 70, color: "#2f3b4f" },
+        { x: 0, y: 0, w: 60, h: 650, color: "#2f3b4f" },
+        { x: 840, y: 0, w: 60, h: 650, color: "#2f3b4f" },
+        { x: 0, y: 590, w: 410, h: 60, color: "#2f3b4f" },
+        { x: 490, y: 590, w: 410, h: 60, color: "#2f3b4f" }
+      ],
+      furniture: [
+        { x: 180, y: 180, w: 300, h: 70, color: "#0e7490", label: "Balcão" },
+        { x: 620, y: 140, w: 90, h: 220, color: "#7c3aed", label: "Prateleira" },
+        { x: 120, y: 380, w: 120, h: 60, color: "#b45309", label: "Caixa" }
+      ],
+      npcs: [{ x: 330, y: 320, name: "Lojista", color: "#fbbf24", lines: ["A loja ainda está arrumando as prateleiras.", "Volte depois que a cidade crescer mais."] }],
+      exits: [{ x: 410, y: 590, w: 80, h: 60, to: "vila", spawn: { x: 1170, y: 430 }, label: "Sair" }]
     })
   };
+
+  const WEATHERS = [
+    { id: "clear", label: "☀️ Limpo" },
+    { id: "rain", label: "🌧️ Chuva" },
+    { id: "storm", label: "⛈️ Tempestade" },
+    { id: "fog", label: "🌫️ Neblina" },
+    { id: "snow", label: "❄️ Neve" }
+  ];
 
   let state = null;
   let colors = {};
@@ -93,20 +141,117 @@
     camera: { x: 0, y: 0 },
     lastTime: 0,
     nearNpc: null,
+    nearDoor: null,
+    others: [],
+    clock: 8 * 60,
+    weather: WEATHERS[0],
+    weatherUntil: 0,
+    lightningAt: 0,
     dialogueTimer: null,
     saveTimer: null,
+    presenceTimer: null,
     transitioning: false,
-    controlMode: "buttons"
+    controlMode: "buttons",
+    minimal: false
   };
 
   const worldMap = () => MAPS[world.map] || MAPS.vila;
   const playerBox = (x, y) => ({ x: x - 11, y: y - 7, w: 22, h: 25 });
 
+  function clockLabel() {
+    const total = Math.floor(world.clock) % 1440;
+    const hours = String(Math.floor(total / 60)).padStart(2, "0");
+    const minutes = String(total % 60).padStart(2, "0");
+    return `${hours}:${minutes}`;
+  }
+
+  function updateEnvironmentHud() {
+    const label = clockLabel();
+    const clock = document.getElementById("worldClock");
+    if (clock && clock.textContent !== label) clock.textContent = label;
+    const weather = document.getElementById("worldWeather");
+    if (weather && weather.textContent !== world.weather.label) weather.textContent = world.weather.label;
+  }
+
   function updateHud() {
     const title = document.getElementById("worldTitle");
     if (title) title.textContent = worldMap().label;
     const hint = document.getElementById("worldHint");
-    if (hint) hint.textContent = "Setas/WASD para andar · E para conversar · portais levam a outras áreas";
+    if (hint) hint.textContent = "Setas/WASD · E para interagir · portais e portas levam a outras áreas";
+    updateEnvironmentHud();
+  }
+
+  function chooseWeather(now) {
+    const roll = Math.random();
+    let next = WEATHERS[0];
+    if (roll < 0.18) next = WEATHERS[2];
+    else if (roll < 0.42) next = WEATHERS[1];
+    else if (roll < 0.62) next = WEATHERS[3];
+    else if (roll < 0.78) next = WEATHERS[4];
+    world.weather = next;
+    world.weatherUntil = now + 30_000 + Math.random() * 30_000;
+    updateEnvironmentHud();
+  }
+
+  function updateEnvironment(dt) {
+    world.clock = (world.clock + dt * 4) % 1440;
+    const now = performance.now();
+    if (!world.weatherUntil) world.weatherUntil = now + 20_000;
+    if (now > world.weatherUntil) chooseWeather(now);
+    if (world.weather.id === "storm" && Math.random() < dt * 0.35) {
+      world.lightningAt = now;
+    }
+    updateEnvironmentHud();
+  }
+
+  function syncPresence() {
+    if (!state?.pet) return;
+    fetch("/api/pets/presence", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        map: world.map,
+        x: Math.round(world.player.x),
+        y: Math.round(world.player.y)
+      })
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.success) {
+          world.others = Array.isArray(data.others) ? data.others : [];
+          const players = document.getElementById("worldPlayers");
+          if (players) players.textContent = `👥 ${world.others.length}`;
+        }
+      })
+      .catch(() => {
+        world.others = [];
+        const players = document.getElementById("worldPlayers");
+        if (players) players.textContent = "👥 0";
+      });
+  }
+
+  function startPresence() {
+    syncPresence();
+    if (world.presenceTimer) clearInterval(world.presenceTimer);
+    world.presenceTimer = setInterval(syncPresence, 3000);
+  }
+
+  function applyMinimal(value) {
+    world.minimal = Boolean(value);
+    document.body.classList.toggle("petMinimal", world.minimal);
+    const button = document.getElementById("minimalBtn");
+    if (button) button.textContent = world.minimal ? "🎨 Normal" : "🎨 Minimalista";
+    try { localStorage.setItem("lunaPetMinimal", world.minimal ? "1" : "0"); } catch {}
+  }
+
+  function setupMinimal() {
+    let saved = "";
+    try { saved = localStorage.getItem("lunaPetMinimal") || ""; } catch {}
+    applyMinimal(saved === "1");
+    document.getElementById("minimalBtn")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      applyMinimal(!world.minimal);
+    });
   }
 
   function dialogue(text) {
@@ -152,9 +297,13 @@
     world.player.x = Math.max(30, Math.min(map.width - 30, Number(spawn?.x) || map.width / 2));
     world.player.y = Math.max(30, Math.min(map.height - 30, Number(spawn?.y) || map.height / 2));
     world.player.moving = false;
+    world.others = [];
     updateHud();
-    dialogue(`Você chegou em ${map.label}.`);
+    dialogue(name === "arena"
+      ? "Arena! Chegue perto do Mestre e aperte E para batalhar."
+      : `Você chegou em ${map.label}.`);
     saveLocation();
+    syncPresence();
     setTimeout(() => { world.transitioning = false; }, 350);
   }
 
@@ -173,6 +322,7 @@
       world.player.y = 500;
     }
     updateHud();
+    updateEnvironmentHud();
   }
 
   function updateMovement(dt) {
@@ -217,22 +367,50 @@
     else scheduleSave();
   }
 
-  function updateNearNpc() {
-    let near = null;
-    let best = 64;
+  function updateNearby() {
+    let npcNear = null;
+    let npcBest = 64;
     for (const npc of worldMap().npcs || []) {
       const distance = Math.hypot(npc.x - world.player.x, npc.y - world.player.y);
-      if (distance < best) {
-        best = distance;
-        near = npc;
+      if (distance < npcBest) {
+        npcBest = distance;
+        npcNear = npc;
       }
     }
-    world.nearNpc = near;
+    world.nearNpc = npcNear;
+
+    let doorNear = null;
+    let doorBest = 62;
+    for (const door of worldMap().doors || []) {
+      const cx = door.x + door.w / 2;
+      const cy = door.y + door.h / 2;
+      const distance = Math.hypot(cx - world.player.x, cy - world.player.y);
+      if (distance < doorBest) {
+        doorBest = distance;
+        doorNear = door;
+      }
+    }
+    world.nearDoor = doorNear;
   }
 
   function interact() {
+    if (world.nearDoor) {
+      const door = world.nearDoor;
+      setMap(door.to, door.spawn);
+      return;
+    }
     if (!world.nearNpc) return;
     const npc = world.nearNpc;
+    if (npc.action === "battle") {
+      const battle = document.getElementById("battleBtn");
+      if (battle && !battle.disabled) {
+        dialogue(`${npc.name}: Prepare-se. A arena vai começar!`);
+        battle.click();
+      } else {
+        dialogue(`${npc.name}: A arena está ocupada agora. Tente em instantes.`);
+      }
+      return;
+    }
     dialogue(`${npc.name}: ${npc.lines[Math.floor(Math.random() * npc.lines.length)]}`);
   }
 
@@ -268,6 +446,13 @@
         ctx.fillRect(water.x + 18 + offset, y, Math.max(0, water.w - 36), 3);
       }
     }
+    for (const wall of map.walls || []) {
+      ctx.fillStyle = wall.color || "#3f2a1a";
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = "rgba(255,255,255,.08)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wall.x + 1, wall.y + 1, wall.w - 2, wall.h - 2);
+    }
     for (const exit of map.exits || []) {
       ctx.fillStyle = "rgba(15,23,42,.55)";
       ctx.fillRect(exit.x, exit.y, exit.w, exit.h);
@@ -288,6 +473,21 @@
       ctx.fillRect(x, y, 3, 3);
       ctx.fillStyle = "#f9a8d4";
       ctx.fillRect(x + 4, y - 2, 3, 3);
+    }
+    for (const door of map.doors || []) {
+      const cx = door.x + door.w / 2;
+      const cy = door.y + door.h / 2;
+      ctx.fillStyle = "rgba(251,191,36,.22)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(251,191,36,.8)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(door.x, door.y, door.w, door.h);
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 12px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("E", cx, door.y - 7);
     }
   }
 
@@ -312,6 +512,20 @@
     ctx.font = "bold 11px system-ui";
     ctx.textAlign = "center";
     ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h - 10);
+  }
+
+  function drawFurniture(ctx, item) {
+    ctx.fillStyle = "rgba(0,0,0,.22)";
+    ctx.fillRect(item.x + 5, item.y + item.h - 3, item.w, 7);
+    ctx.fillStyle = item.color;
+    ctx.fillRect(item.x, item.y, item.w, item.h);
+    ctx.strokeStyle = "rgba(255,255,255,.18)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(item.x + 1, item.y + 1, item.w - 2, item.h - 2);
+    ctx.fillStyle = "#e8eefc";
+    ctx.font = "bold 10px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(item.label, item.x + item.w / 2, item.y + item.h / 2 + 4);
   }
 
   function drawTree(ctx, x, y, time) {
@@ -386,6 +600,84 @@
     ctx.fillText(state.pet.name, player.x, player.y + 38);
   }
 
+  function drawOtherPet(ctx, other, time) {
+    const bounce = Math.sin(time * 2 + other.x * 0.01) * 1.6;
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.beginPath();
+    ctx.ellipse(other.x, other.y + 20, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = colors[other.element] || "#94a3b8";
+    ctx.beginPath();
+    ctx.arc(other.x, other.y - bounce, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0b1020";
+    ctx.beginPath();
+    ctx.arc(other.x - 5, other.y - 5 - bounce, 1.8, 0, Math.PI * 2);
+    ctx.arc(other.x + 5, other.y - 5 - bounce, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 10px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(other.name, other.x, other.y + 36);
+  }
+
+  function drawDayNight(ctx, canvas) {
+    const hour = world.clock / 60;
+    let overlay = "";
+    if (hour < 5 || hour >= 21) overlay = "rgba(3,8,26,.55)";
+    else if (hour < 7) overlay = `rgba(251,146,60,${(7 - hour) * 0.07})`;
+    else if (hour >= 18 && hour < 20) overlay = `rgba(251,113,133,${(hour - 18) * 0.08})`;
+    else if (hour >= 20) overlay = "rgba(3,8,26,.28)";
+    if (!overlay) return;
+    ctx.fillStyle = overlay;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (hour >= 20 || hour < 5) {
+      ctx.fillStyle = "rgba(224,242,254,.75)";
+      for (let i = 0; i < 34; i += 1) {
+        const x = (i * 97 + 31) % canvas.width;
+        const y = (i * 53 + 17) % Math.max(1, canvas.height * 0.55);
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+    }
+  }
+
+  function drawWeather(ctx, canvas, time) {
+    const type = world.weather.id;
+    if (type === "fog") {
+      ctx.fillStyle = "rgba(203,213,225,.16)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    if (type === "snow") {
+      ctx.fillStyle = "rgba(240,249,255,.85)";
+      for (let i = 0; i < 54; i += 1) {
+        const x = (i * 83 + Math.sin(time + i) * 16) % canvas.width;
+        const y = (i * 47 + time * 34) % canvas.height;
+        ctx.beginPath();
+        ctx.arc(x, y, i % 3 === 0 ? 2.2 : 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+    if (type === "rain" || type === "storm") {
+      ctx.strokeStyle = type === "storm" ? "rgba(191,219,254,.72)" : "rgba(125,211,252,.52)";
+      ctx.lineWidth = type === "storm" ? 1.6 : 1;
+      const count = type === "storm" ? 100 : 64;
+      for (let i = 0; i < count; i += 1) {
+        const x = (i * 71 + time * 60) % canvas.width;
+        const y = (i * 43 + time * (type === "storm" ? 520 : 360)) % canvas.height;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 5, y + (type === "storm" ? 16 : 11));
+        ctx.stroke();
+      }
+      if (type === "storm" && performance.now() - world.lightningAt < 120) {
+        ctx.fillStyle = "rgba(224,242,254,.24)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  }
+
   function draw(time) {
     const canvas = document.getElementById("petWorld");
     if (!canvas || !state?.pet) return;
@@ -430,15 +722,28 @@
         }
       });
     }
+    (map.furniture || []).forEach((item) => drawables.push({ baseY: item.y + item.h, draw: () => drawFurniture(ctx, item) }));
+    (world.others || []).forEach((other) => drawables.push({
+      baseY: other.y + 22,
+      draw: () => drawOtherPet(ctx, other, elapsed)
+    }));
     drawables.push({ baseY: world.player.y + 22, draw: () => drawPet(ctx, elapsed) });
     drawables.sort((a, b) => a.baseY - b.baseY).forEach((item) => item.draw());
     ctx.restore();
 
-    updateNearNpc();
+    drawDayNight(ctx, canvas);
+    if (!["casa", "loja"].includes(world.map)) drawWeather(ctx, canvas, elapsed);
+
+    updateNearby();
     const npcHint = document.getElementById("worldNpcHint");
     if (npcHint) {
-      npcHint.textContent = world.nearNpc ? `E para falar com ${world.nearNpc.name}` : "";
-      npcHint.classList.toggle("show", Boolean(world.nearNpc));
+      const text = world.nearDoor
+        ? `E para entrar em ${world.nearDoor.label}`
+        : world.nearNpc
+          ? `E para falar com ${world.nearNpc.name}`
+          : "";
+      npcHint.textContent = text;
+      npcHint.classList.toggle("show", Boolean(text));
     }
   }
 
@@ -551,12 +856,14 @@
     });
     setupJoystick();
     setupControlMode();
+    setupMinimal();
   }
 
   function loop(time) {
     if (!state?.pet) return;
     const dt = Math.min(0.05, world.lastTime ? (time - world.lastTime) / 1000 : 0);
     world.lastTime = time;
+    updateEnvironment(dt);
     updateMovement(dt);
     draw(time);
     requestAnimationFrame(loop);
@@ -567,7 +874,12 @@
     x: Math.round(world.player.x),
     y: Math.round(world.player.y),
     nearNpc: world.nearNpc?.name || null,
-    controlMode: world.controlMode
+    nearDoor: world.nearDoor?.label || null,
+    controlMode: world.controlMode,
+    minimal: world.minimal,
+    weather: world.weather.id,
+    clock: clockLabel(),
+    others: (world.others || []).map((other) => ({ name: other.name, x: other.x, y: other.y }))
   });
 
   window.startPetWorld = (petState, elementColors) => {
@@ -576,6 +888,7 @@
     colors = elementColors || {};
     init();
     setupInput();
+    startPresence();
     requestAnimationFrame(loop);
   };
 })();

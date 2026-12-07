@@ -128,7 +128,7 @@ body.petPage {
   gap: 12px; pointer-events: none; color: #e8eefc; text-shadow: 0 2px 8px rgba(0,0,0,.7);
   font-size: .8rem; font-weight: 700;
 }
-.worldHud span:first-child {
+.worldHud > span:first-child {
   background: rgba(11,16,32,.72); border: 1px solid rgba(125,211,252,.35);
   border-radius: 999px; padding: 5px 11px;
 }
@@ -186,4 +186,29 @@ body.petPage {
 @media (max-width: 700px) {
   .worldControlCluster { width: 100%; justify-content: space-between; }
   .worldHint { font-size: .76rem; }
+}
+
+.worldMeta { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.worldMeta span {
+  background: rgba(11,16,32,.72); border: 1px solid rgba(125,211,252,.28);
+  border-radius: 999px; padding: 4px 9px; font-size: .72rem; white-space: nowrap;
+}
+body.petMinimal .petHero,
+body.petMinimal .petBottom,
+body.petMinimal .onlineCard { display: none; }
+body.petMinimal .petShell { gap: 12px; }
+body.petMinimal .petGame { grid-template-columns: minmax(0, 1.6fr) minmax(250px, .65fr); }
+@media (max-width: 880px) {
+  body.petMinimal .petGame { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .worldHud { flex-wrap: wrap; gap: 6px; }
+  .worldMeta { order: 3; width: 100%; justify-content: flex-end; margin-left: 0; }
+  .worldNpcHint { margin-left: auto; }
+}
+
+.worldHud { z-index: 2; }
+.worldNpcHint {
+  background: rgba(11,16,32,.82); border: 1px solid rgba(251,191,36,.45);
+  border-radius: 999px; padding: 5px 11px; white-space: nowrap;
 }

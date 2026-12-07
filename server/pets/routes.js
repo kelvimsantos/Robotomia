@@ -8,7 +8,8 @@ import {
   ELEMENTS, ELEMENT_LABELS, createStarterPet, applyAction, battleNpc, battlePets, publicPet
 } from "./rules.js";
 import { isGateOpen } from "../gate.js";
-import { sanitizeLocation } from "./world.js";
+import { WORLD_MAPS, sanitizeLocation } from "./world.js";
+import { touchPresence, listPresence } from "./presence.js";
 
 const ACTIONS = new Set(["feed", "play", "train", "sleep", "explore"]);
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -125,6 +126,30 @@ export function registerPetRoutes(router, deps) {
     } catch (error) {
       res.status(400).json({ success: false, error: safeMessage(error) });
     }
+  });
+
+  router.post("/api/pets/presence", requirePetAccess, verifiedIfAccount, requireDb, async (req, res) => {
+    try {
+      const location = sanitizeLocation(req.body || {});
+      const pet = await Pet.findOne(ownerFilter(req)).select("name element").lean();
+      if (!pet) return res.status(404).json({ success: false, error: "Crie seu pet primeiro." });
+      const key = ownerKeyFor(req);
+      touchPresence(key, {
+        petId: pet._id,
+        name: pet.name,
+        element: pet.element,
+        ...location
+      });
+      res.json({ success: true, others: listPresence(location.map, key) });
+    } catch (error) {
+      res.status(400).json({ success: false, error: safeMessage(error) });
+    }
+  });
+
+  router.get("/api/pets/presence", requirePetAccess, verifiedIfAccount, async (req, res) => {
+    const map = String(req.query.map || "vila");
+    if (!WORLD_MAPS[map]) return res.status(400).json({ success: false, error: "Área inválida." });
+    res.json({ success: true, others: listPresence(map, ownerKeyFor(req)) });
   });
 
   router.post("/api/pets", requirePetAccess, verifiedIfAccount, requireDb, async (req, res) => {

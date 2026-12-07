@@ -6,7 +6,9 @@ export const WORLD_MAPS = {
   floresta: { width: 1400, height: 1000, label: "Floresta" },
   lago: { width: 1400, height: 1000, label: "Lago" },
   arena: { width: 1200, height: 900, label: "Arena" },
-  laboratorio: { width: 1200, height: 900, label: "Laboratório" }
+  laboratorio: { width: 1200, height: 900, label: "Laboratório" },
+  casa: { width: 800, height: 600, label: "Casa" },
+  loja: { width: 900, height: 650, label: "Loja" }
 };
 
 export function sanitizeLocation(input = {}) {

@@ -18,7 +18,18 @@
   sobrecarregar o Mongo free;
 - no mobile o controle padrão é um analógico virtual; o jogador pode alternar
   para D-pad e a escolha fica salva no navegador;
-- o próximo passo é presença em tempo real e convites por sala.
+- **fase 4**: clima dinâmico (limpo, chuva, tempestade, neblina e neve) e ciclo
+  dia/noite com relógio no HUD; o clima muda sozinho a cada 30–60 s;
+- **modo minimalista**: botão 🎨 esconde hero, habilidades/mochila e batalha
+  online, deixando o mapa e as ações essenciais; a escolha fica no navegador;
+- **interiores**: portas na Casa e na Loja abrem com E; os mapas internos têm
+  paredes, móveis, NPC e saída que devolve o pet à vila;
+- **outros jogadores**: presença efêmera em memória no servidor (TTL de 15 s,
+  polling de 3 s), sem gravar no Mongo; pets de outras contas aparecem na mesma
+  área com nome e elemento;
+- **arena**: ao chegar perto do Mestre e apertar E, a batalha contra NPC começa
+  pelo fluxo já existente, sem duplicar regras;
+- o próximo passo é presença em tempo real com Socket.IO e salas por convite.
 
 ## 0. Estado atual da memória (plano gratuito)
 

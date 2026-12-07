@@ -13,6 +13,7 @@ import { createGateToken } from "../server/gate.js";
 import { decryptSecret } from "../server/account/crypto.js";
 import { outbox } from "../server/account/mailer.js";
 import { disposeAllTenantRuntimes } from "../server/tenant/runtime.js";
+import { clearPresence } from "../server/pets/presence.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mongo;
@@ -34,6 +35,7 @@ before(async () => {
 
 beforeEach(async () => {
   outbox.length = 0;
+  clearPresence();
   await Promise.all([
     AccountUser.deleteMany({}),
     Workspace.deleteMany({}),
@@ -341,6 +343,25 @@ test("two accounts create an online challenge and resolve a server-side battle",
 
   assert.equal((await agentA.post("/api/pets").send({ name: "Aria", element: "fire" })).status, 201);
   assert.equal((await agentB.post("/api/pets").send({ name: "Bore", element: "ice" })).status, 201);
+
+  const presenceA = await agentA.post("/api/pets/presence").send({ map: "vila", x: 800, y: 500 });
+  assert.equal(presenceA.status, 200);
+  assert.equal(presenceA.body.others.length, 0);
+
+  const presenceB = await agentB.post("/api/pets/presence").send({ map: "vila", x: 900, y: 500 });
+  assert.equal(presenceB.status, 200);
+  assert.equal(presenceB.body.others[0].name, "Aria");
+
+  const presenceA2 = await agentA.post("/api/pets/presence").send({ map: "vila", x: 810, y: 500 });
+  assert.equal(presenceA2.status, 200);
+  assert.equal(presenceA2.body.others[0].name, "Bore");
+
+  const presenceGet = await agentB.get("/api/pets/presence?map=vila");
+  assert.equal(presenceGet.status, 200);
+  assert.equal(presenceGet.body.others[0].name, "Aria");
+
+  const presenceInvalid = await agentA.post("/api/pets/presence").send({ map: "marte", x: 1, y: 1 });
+  assert.equal(presenceInvalid.status, 400);
 
   const created = await agentA.post("/api/pets/challenge").send({});
   assert.equal(created.status, 201);
