@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Protótipo 3D · Vila LunaTech</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #9bd7ef; font-family: Inter, system-ui, sans-serif; }
+    canvas { display: block; }
+    .hud {
+      position: fixed; inset: 18px 18px auto 18px; display: flex; justify-content: space-between;
+      gap: 16px; align-items: flex-start; pointer-events: none; color: #10202e;
+    }
+    .badge, .tip {
+      background: rgba(255,255,255,.82); border: 1px solid rgba(16,32,46,.14);
+      box-shadow: 0 8px 24px rgba(16,32,46,.12); border-radius: 14px; padding: 10px 14px;
+      backdrop-filter: blur(8px); font-size: 13px; line-height: 1.35;
+    }
+    .badge strong { display: block; font-size: 15px; }
+    .tip { max-width: 330px; color: #34495e; }
+    .tip b { color: #0f766e; }
+    @media (max-width: 640px) { .hud { inset: 10px 10px auto; } .tip { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="badge"><strong>🌿 Vila LunaTech</strong>protótipo 3D procedural · assets originais</div>
+    <div class="tip"><b>Teste visual:</b> terreno, árvores, casas e pet em low-poly. Arraste para orbitar. Nenhum asset da Nintendo foi usado.</div>
+  </div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9bd7ef);
+    scene.fog = new THREE.Fog(0x9bd7ef, 24, 52);
+
+    const camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 0.1, 100);
+    camera.position.set(16, 18, 16);
+    camera.lookAt(0, 0, 0);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.5, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minZoom = 0.65;
+    controls.maxZoom = 2.4;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.45;
+
+    scene.add(new THREE.HemisphereLight(0xe8f7ff, 0x49633d, 2.1));
+    const sun = new THREE.DirectionalLight(0xfff1cf, 3.1);
+    sun.position.set(9, 16, 7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -16;
+    sun.shadow.camera.right = 16;
+    sun.shadow.camera.top = 16;
+    sun.shadow.camera.bottom = -16;
+    sun.shadow.bias = -0.0004;
+    scene.add(sun);
+
+    const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, flatShading: true, ...options });
+    const addBox = (w, h, d, color, x, y, z, parent = scene) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+    };
+
+    const grass = [0x6fae57, 0x79b75f, 0x65a54f, 0x7cba64];
+    for (let x = -6; x <= 6; x++) {
+      for (let z = -6; z <= 6; z++) {
+        const tile = addBox(1, 0.22, 1, grass[(x * 7 + z * 13 + 40) % grass.length], x, -0.11, z);
+        tile.castShadow = false;
+      }
+    }
+
+    addBox(2.2, 0.12, 12.6, 0xc9a66b, 0, 0.07, 0);
+    addBox(12.6, 0.12, 2.2, 0xc9a66b, 0, 0.07, 2.1);
+
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(2.1, 36), mat(0x55b8df, { roughness: 0.28, metalness: 0.05, transparent: true, opacity: 0.92 }));
+    lake.rotation.x = -Math.PI / 2; lake.position.set(3.6, 0.03, 2.8); lake.receiveShadow = true; scene.add(lake);
+    const lakeRim = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.4, 36), mat(0xd8c89a));
+    lakeRim.rotation.x = -Math.PI / 2; lakeRim.position.set(3.6, 0.04, 2.8); scene.add(lakeRim);
+
+    function tree(x, z, scale = 1, hue = 0x3f8f4f) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 1.15, 6), mat(0x7a4d2b));
+      trunk.position.y = 0.58; trunk.castShadow = true; g.add(trunk);
+      const crown1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.45, 7), mat(hue));
+      crown1.position.y = 1.55; crown1.castShadow = true; g.add(crown1);
+      const crown2 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.15, 7), mat(hue + 0x070707));
+      crown2.position.y = 2.22; crown2.castShadow = true; g.add(crown2);
+      g.scale.setScalar(scale); scene.add(g); return g;
+    }
+    [[-5.1, -4.3, 1.15], [-4.2, 3.9, 0.95], [-5.0, 1.2, 0.8], [4.8, -4.6, 1.05], [5.1, 0.4, 0.9], [1.2, -4.8, 0.85], [-1.4, 4.7, 1.0], [4.6, 4.8, 0.8]].forEach(([x, z, s]) => tree(x, z, s));
+
+    function house(x, z, rotation = 0, wall = 0xf1dfb5, roof = 0xc76b4a) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotation;
+      addBox(2.5, 1.6, 2.1, wall, 0, 0.8, 0, g);
+      const roofMesh = new THREE.Mesh(new THREE.ConeGeometry(1.85, 1.25, 4), mat(roof));
+      roofMesh.position.y = 2.05; roofMesh.rotation.y = Math.PI / 4; roofMesh.castShadow = true; g.add(roofMesh);
+      addBox(0.46, 0.92, 0.08, 0x6b4226, 0, 0.47, 1.08, g);
+      addBox(0.34, 0.34, 0.06, 0x8fd8ff, -0.72, 1.0, 1.08, g);
+      addBox(0.34, 0.34, 0.06, 0x8fd8ff, 0.72, 1.0, 1.08, g);
+      addBox(0.34, 0.5, 0.34, 0x9a6238, -0.7, 2.35, -0.45, g);
+      scene.add(g); return g;
+    }
+    house(-4.0, -3.2, 0.1);
+    house(3.9, -3.3, -0.12, 0xe8d3a3, 0x6d8fbd);
+
+    function pet(x, z, color = 0x3aa7e8) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), mat(color));
+      body.position.y = 0.62; body.scale.set(1, 0.92, 0.9); body.castShadow = true; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), mat(color));
+      head.position.set(0, 1.05, 0.08); head.castShadow = true; g.add(head);
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 5), mat(color));
+        ear.position.set(sx * 0.22, 1.35, 0.05); ear.rotation.z = sx * -0.28; g.add(ear);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), mat(0x10202e, { roughness: 0.2 }));
+        eye.position.set(sx * 0.13, 1.12, 0.33); g.add(eye);
+      }
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 5), mat(color));
+      tail.position.set(0.42, 0.62, -0.28); tail.rotation.z = -1.0; g.add(tail);
+      scene.add(g); return g;
+    }
+    const luna = pet(0.15, 0.6, 0x3aa7e8);
+    pet(-1.25, 1.15, 0xe86f8a);
+    pet(1.15, 1.2, 0x62c58f);
+
+    for (const [x, z, c] of [[-2.8, 0.4, 0xffd166], [-1.8, -1.8, 0xff8fa3], [2.7, -1.2, 0xffffff], [1.4, 3.5, 0xffd166], [-3.2, 2.6, 0xff8fa3]]) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.24, 5), mat(0x397a3a));
+      stem.position.set(x, 0.12, z); scene.add(stem);
+      const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), mat(c));
+      bloom.position.set(x, 0.27, z); scene.add(bloom);
+    }
+
+    addEventListener("resize", () => {
+      const aspect = innerWidth / innerHeight;
+      camera.left = -8 * aspect; camera.right = 8 * aspect;
+      camera.top = 8; camera.bottom = -8;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      const t = clock.getElapsedTime();
+      luna.position.y = Math.abs(Math.sin(t * 2.2)) * 0.08;
+      lake.material.opacity = 0.86 + Math.sin(t * 1.4) * 0.05;
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    animate();
+  </script>
+</body>
+</html>
