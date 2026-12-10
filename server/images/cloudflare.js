@@ -136,14 +136,20 @@ export async function diagnoseCloudflareAccess({ env = process.env } = {}) {
     };
   }
 
-  const [tokenResult, accountResult, workersAiResult, accountsResult] = await Promise.all([
+  const [
+    tokenResult, accountResult, workersAiResult, accountsResult, zonesResult, membershipsResult
+  ] = await Promise.all([
     fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", { headers }).then(read),
     fetch(accountBase, { headers }).then(read),
     fetch(`${accountBase}/ai/models/search?per_page=1`, { headers }).then(read),
-    fetch("https://api.cloudflare.com/client/v4/accounts?per_page=50", { headers }).then(read)
+    fetch("https://api.cloudflare.com/client/v4/accounts?per_page=50", { headers }).then(read),
+    fetch("https://api.cloudflare.com/client/v4/zones?per_page=50", { headers }).then(read),
+    fetch("https://api.cloudflare.com/client/v4/memberships?per_page=50", { headers }).then(read)
   ]);
 
   const accountList = Array.isArray(accountsResult.payload?.result) ? accountsResult.payload.result : [];
+  const zones = Array.isArray(zonesResult.payload?.result) ? zonesResult.payload.result : [];
+  const memberships = Array.isArray(membershipsResult.payload?.result) ? membershipsResult.payload.result : [];
 
   return {
     configured: true,
@@ -157,6 +163,20 @@ export async function diagnoseCloudflareAccess({ env = process.env } = {}) {
       configuredAccountFound: accountsResult.summary.success
         ? accountList.some((item) => item.id === config.accountId)
         : null
+    },
+    zones: {
+      ...zonesResult.summary,
+      count: zones.length,
+      configuredIdIsZone: zonesResult.summary.success
+        ? zones.some((item) => item.id === config.accountId)
+        : null
+    },
+    memberships: {
+      ...membershipsResult.summary,
+      count: memberships.length,
+      accounts: memberships
+        .map((item) => ({ id: item.account?.id || null, name: item.account?.name || null }))
+        .filter((item) => item.id)
     }
   };
 }
