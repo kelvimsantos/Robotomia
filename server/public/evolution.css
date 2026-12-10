@@ -426,3 +426,14 @@ body.evolutionPage {
   font-size: .84rem;
   line-height: 1.45;
 }
+
+.evolutionCard pre {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  background: rgba(2, 6, 23, .45);
+  color: #dbeafe;
+  font-size: .82rem;
+  line-height: 1.6;
+}

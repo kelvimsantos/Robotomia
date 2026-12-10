@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Oficina de Evolução · desativada</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/evolution.css" />
+</head>
+<body class="evolutionPage">
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app">⚙️ Conta</a>
+    <a class="button ghost" href="/app/chat">💬 Chat</a>
+    <a class="button ghost" href="/pets">🐾 Pet</a>
+  </header>
+
+  <main class="evolutionShell">
+    <section class="evolutionHero">
+      <div>
+        <span class="eyebrow">Fase 7 · auto-melhoria com aprovação</span>
+        <h1>Oficina de Evolução</h1>
+        <p class="muted">
+          O módulo existe no código, mas está desligado neste ambiente.
+          Nenhuma execução automática acontece enquanto ele estiver desativado.
+        </p>
+      </div>
+      <div class="evolutionHeroMeta">
+        <span class="badge badge-warn">Módulo desativado</span>
+      </div>
+    </section>
+
+    <section class="evolutionCard">
+      <h2>Como ativar no Render</h2>
+      <p class="muted">
+        No serviço <strong>robotomia</strong>, abra <strong>Environment</strong> e adicione:
+      </p>
+      <pre><code>EVOLUTION_ENABLED=true
+OPENHANDS_CLOUD_API_KEY=sua_chave
+OPENHANDS_BASE_URL=https://app.all-hands.dev
+EVOLUTION_REPOSITORIES=kelvimsantos/Robotomia
+EVOLUTION_ACTIVE_REPOSITORY=kelvimsantos/Robotomia
+EVOLUTION_DEFAULT_BRANCH=master
+EVOLUTION_REQUIRE_PR=true</code></pre>
+      <p class="muted">
+        Depois salve e aguarde o deploy. A página ativa terá o botão
+        <strong>✨ Gerar com IA</strong> para pedir propostas ao robô.
+      </p>
+      <a class="button" href="/app">Voltar para a conta</a>
+    </section>
+  </main>
+</body>
+</html>

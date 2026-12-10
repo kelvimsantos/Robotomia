@@ -106,6 +106,13 @@ const setupApp = async () => {
         console.warn('⚠️ Oficina de Evolução ativa sem OPENHANDS_CLOUD_API_KEY; execuções ficarão bloqueadas.');
       }
       console.log('✅ Oficina de Evolução configurada em /app/evolution');
+    } else {
+      app.get("/app/evolution", (req, res) => {
+        res.render("evolution-disabled", {
+          account: req.account?.user || { name: "Acesso de teste", email: "gate" }
+        });
+      });
+      console.log('ℹ️ Oficina de Evolução desativada; configure EVOLUTION_ENABLED=true para ligar.');
     }
     console.log('🔐 Acesso rápido: GET /gate · POST /gate');
 
