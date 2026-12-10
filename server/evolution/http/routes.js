@@ -11,20 +11,25 @@ function actorFor(req) {
 }
 
 function isAdmin(req) {
-  return !req.account?.user?._id && isGateOpen(req);
+  return isGateOpen(req);
 }
 
 function requireApiAccess(req, res, next) {
-  if (actorFor(req)) return next();
-  return res.status(401).json({ success: false, error: "Faça login ou use o acesso de teste." });
+  if (isAdmin(req)) return next();
+  return res.status(403).json({ success: false, error: "Acesso restrito ao administrador." });
 }
 
 function requirePageAccess(req, res, next) {
+  if (isAdmin(req)) return next();
   if (req.account && !req.account.user.emailVerified) {
     return res.redirect(`/verify?email=${encodeURIComponent(req.account.user.email)}`);
   }
-  if (actorFor(req)) return next();
-  return res.redirect(`/gate?next=${encodeURIComponent(req.originalUrl)}`);
+  if (!actorFor(req)) {
+    return res.redirect(`/gate?next=${encodeURIComponent(req.originalUrl)}`);
+  }
+  return res.status(403).render("evolution-forbidden", {
+    account: pageAccount(req)
+  });
 }
 
 function apiHandler(fn) {
