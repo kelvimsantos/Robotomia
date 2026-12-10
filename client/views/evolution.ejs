@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Oficina de Evolução · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/evolution.css" />
+</head>
+<body class="evolutionPage">
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app">⚙️ Conta</a>
+    <a class="button ghost" href="/app/chat">💬 Chat</a>
+    <a class="button ghost" href="/pets">🐾 Pet</a>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="evolutionShell">
+    <section class="evolutionHero">
+      <div>
+        <span class="eyebrow">Fase 7 · auto-melhoria com aprovação</span>
+        <h1>Oficina de Evolução</h1>
+        <p class="muted">
+          O robô observa, propõe e explica. Nada é executado antes da sua aprovação.
+          O OpenHands trabalha em branch isolada e o merge continua manual.
+        </p>
+      </div>
+      <div class="evolutionHeroMeta">
+        <span class="badge <%= config.openhandsConfigured ? 'badge-good' : 'badge-warn' %>">
+          <%= config.openhandsConfigured ? 'OpenHands configurado' : 'OpenHands sem chave' %>
+        </span>
+        <span class="badge badge-neutral">Repositório ativo: <%= activeRepository || 'não definido' %></span>
+        <span class="badge badge-neutral">PR obrigatório: <%= config.requirePr ? 'sim' : 'não' %></span>
+      </div>
+    </section>
+
+    <% if (error) { %>
+      <div class="evolutionAlert" role="alert"><%= error %></div>
+    <% } %>
+
+    <section class="evolutionGrid">
+      <div class="evolutionCard">
+        <div class="evolutionCardHeader">
+          <div>
+            <h2>Novo check-in</h2>
+            <p class="muted">Descreva os sinais observados e as propostas que deseja revisar.</p>
+          </div>
+        </div>
+
+        <form id="checkinForm" class="evolutionForm">
+          <div class="evolutionFormRow">
+            <label>Repositório
+              <% if (config.repositories.length) { %>
+                <select name="repository" required>
+                  <% config.repositories.forEach((repo) => { %>
+                    <option value="<%= repo %>" <%= repo === activeRepository ? 'selected' : '' %>><%= repo %></option>
+                  <% }) %>
+                </select>
+              <% } else { %>
+                <input name="repository" required placeholder="owner/repo" value="<%= activeRepository %>" />
+              <% } %>
+            </label>
+            <label>Branch
+              <input name="branch" required value="<%= config.defaultBranch %>" />
+            </label>
+          </div>
+
+          <label>Sinais observados <small>(um por linha)</small>
+            <textarea name="signals" rows="3" placeholder="3 timeouts no chat&#10;Testes de memória passando&#10;Usuário pediu respostas mais curtas"></textarea>
+          </label>
+
+          <label>Perguntas para o usuário <small>(uma por linha)</small>
+            <textarea name="questions" rows="2" placeholder="Priorizar estabilidade ou variedade?"></textarea>
+          </label>
+
+          <div class="proposalBuilderHeader">
+            <div>
+              <h3>Propostas</h3>
+              <p class="muted">Cada proposta precisa de título, arquivos e nível de risco.</p>
+            </div>
+            <div class="proposalBuilderActions">
+              <button type="button" id="generateProposalsBtn" class="button ghost">✨ Gerar com IA</button>
+              <button type="button" id="addProposalBtn" class="button ghost">+ Adicionar proposta</button>
+            </div>
+          </div>
+
+          <div id="proposalList" class="proposalList"></div>
+
+          <div id="generationNote" class="evolutionNote" hidden></div>
+          <div id="checkinError" class="evolutionAlert" role="alert" hidden></div>
+
+          <button type="submit" class="button primary evolutionSubmit">Criar check-in para aprovação</button>
+        </form>
+      </div>
+
+      <div class="evolutionCard">
+        <div class="evolutionCardHeader">
+          <div>
+            <h2>Check-ins recentes</h2>
+            <p class="muted">Abra um check-in para aprovar, rejeitar ou executar propostas.</p>
+          </div>
+        </div>
+
+        <% if (!checkins.length) { %>
+          <div class="evolutionEmpty">
+            <strong>Nenhum check-in ainda.</strong>
+            <span>Crie o primeiro usando o formulário ao lado.</span>
+          </div>
+        <% } else { %>
+          <div class="checkinList">
+            <% checkins.forEach((checkin) => { %>
+              <a class="checkinItem" href="/app/evolution/<%= checkin.id %>">
+                <div class="checkinItemTop">
+                  <strong><%= checkin.cycle %></strong>
+                  <span class="badge status-<%= checkin.status %>"><%= checkin.status %></span>
+                </div>
+                <span class="checkinRepo"><%= checkin.repository %>@<%= checkin.branch %></span>
+                <div class="checkinItemMeta">
+                  <span><%= checkin.proposals.length %> proposta(s)</span>
+                  <span><%= checkin.signals.length %> sinal(is)</span>
+                  <span><%= new Date(checkin.createdAt).toLocaleString('pt-BR') %></span>
+                </div>
+              </a>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </section>
+
+    <section class="evolutionBottomGrid">
+      <div class="evolutionCard">
+        <div class="evolutionCardHeader">
+          <div>
+            <h2>Rollback do último commit</h2>
+            <p class="muted">O OpenHands usa <code>git revert</code> em branch isolada. Nunca há <code>reset --hard</code>.</p>
+          </div>
+        </div>
+        <form id="rollbackForm" class="evolutionForm">
+          <div class="evolutionFormRow">
+            <label>Repositório
+              <% if (config.repositories.length) { %>
+                <select name="repository" required>
+                  <% config.repositories.forEach((repo) => { %>
+                    <option value="<%= repo %>" <%= repo === activeRepository ? 'selected' : '' %>><%= repo %></option>
+                  <% }) %>
+                </select>
+              <% } else { %>
+                <input name="repository" required placeholder="owner/repo" value="<%= activeRepository %>" />
+              <% } %>
+            </label>
+            <label>Branch <input name="branch" required value="<%= config.defaultBranch %>" /></label>
+          </div>
+          <label>Commit <small>(opcional; vazio usa o último commit)</small>
+            <input name="commit" placeholder="hash do commit" />
+          </label>
+          <label class="inlineCheck"><input type="checkbox" name="confirm" required /> Confirmo o rollback do último commit</label>
+          <label class="inlineCheck"><input type="checkbox" name="switchRepository" /> Confirmar troca de repositório, se necessário</label>
+          <div id="rollbackError" class="evolutionAlert" role="alert" hidden></div>
+          <button type="submit" class="button danger">Solicitar rollback via OpenHands</button>
+        </form>
+      </div>
+
+      <div class="evolutionCard">
+        <div class="evolutionCardHeader">
+          <div>
+            <h2>Runs recentes</h2>
+            <p class="muted">Cada run registra o repositório, a branch e o resultado da verificação.</p>
+          </div>
+        </div>
+        <% const runStatusLabels = { pending: 'Pendente', starting: 'Iniciando', running: 'Executando', needs_review: 'Revisão', completed: 'Concluído', failed: 'Falhou', cancelled: 'Cancelado' }; %>
+        <div id="runError" class="evolutionAlert" role="alert" hidden></div>
+        <% if (!runs.length) { %>
+          <div class="evolutionEmpty">
+            <strong>Nenhuma run ainda.</strong>
+            <span>Execute uma proposta aprovada ou solicite um rollback.</span>
+          </div>
+        <% } else { %>
+          <div class="runList">
+            <% runs.forEach((run) => { %>
+              <article class="runItem" data-run-id="<%= run.id %>">
+                <div class="runItemTop">
+                  <div>
+                    <span class="runType"><%= run.type %></span>
+                    <strong><%= run.title || run.repository %></strong>
+                  </div>
+                  <span class="badge status-<%= run.status %>"><%= runStatusLabels[run.status] || run.status %></span>
+                </div>
+                <span class="checkinRepo"><%= run.repository %>@<%= run.branch %></span>
+                <% if (run.prUrl) { %>
+                  <a class="runPr" href="<%= run.prUrl %>" target="_blank" rel="noopener">Abrir Pull Request</a>
+                <% } %>
+                <% if (run.lastMessage) { %>
+                  <pre class="runLastMessage"><%= run.lastMessage %></pre>
+                <% } %>
+                <div class="runActions">
+                  <button class="button ghost" type="button" data-run-refresh="<%= run.id %>">Atualizar run</button>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+
+  <template id="proposalTemplate">
+    <article class="proposalEditor">
+      <div class="proposalEditorTop">
+        <strong class="proposalEditorIndex">Proposta</strong>
+        <button type="button" class="ghost removeProposal">Remover</button>
+      </div>
+      <label>Título <input data-field="title" required maxlength="120" placeholder="Timeout no fallback" /></label>
+      <label>Resumo <textarea data-field="summary" rows="2" placeholder="O que muda e por quê"></textarea></label>
+      <label>Arquivos <small>(separados por vírgula)</small>
+        <input data-field="files" required placeholder="server/ai/groq.js, test/groq.test.js" />
+      </label>
+      <label>Testes <small>(separados por vírgula)</small>
+        <input data-field="tests" placeholder="test/groq.test.js" />
+      </label>
+      <label>Critérios de aceite <input data-field="acceptance" placeholder="Testes passando e fallback em 8s" /></label>
+      <label>Rollback <input data-field="rollback" placeholder="Reverter o commit da branch" /></label>
+      <div class="evolutionFormRow">
+        <label>Risco
+          <select data-field="risk">
+            <option value="low">Baixo</option>
+            <option value="medium">Médio</option>
+            <option value="high">Alto</option>
+          </select>
+        </label>
+        <label class="inlineCheck"><input type="checkbox" data-field="manualReview" /> Exige revisão manual</label>
+      </div>
+    </article>
+  </template>
+
+  <script type="application/json" id="evolutionConfig"><%- JSON.stringify(config) %></script>
+  <script src="/evolution.js?v=1"></script>
+</body>
+</html>

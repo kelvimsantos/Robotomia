@@ -91,9 +91,19 @@ const setupApp = async () => {
     }
 
     // 👤 Contas, login e configuração da instância do usuário
-    const { createAccountRouter } = await import("./account/routes.js");
-    app.use(createAccountRouter());
+    const accountRoutes = await import("./account/routes.js");
+    app.use(accountRoutes.loadAccount);
+    app.use(accountRoutes.createAccountRouter());
     console.log('✅ Contas e instâncias configuradas');
+
+    // 🧪 Oficina de Evolução — módulo separado, desligado por padrão
+    const { isEvolutionEnabled, createEvolutionModule } = await import("./evolution/index.js");
+    if (isEvolutionEnabled()) {
+      const evolution = createEvolutionModule();
+      app.use("/api/evolution", evolution.apiRouter);
+      app.use("/app/evolution", evolution.pageRouter);
+      console.log('✅ Oficina de Evolução configurada em /app/evolution');
+    }
     console.log('🔐 Acesso rápido: GET /gate · POST /gate');
 
     // 🎤 Transcrição de áudio gravado (Speech-to-Text via Groq Whisper)

@@ -9,6 +9,7 @@
     "voice": false,
     "youtube": false,
     "publisher": false,
+    "evolution": true,
     "developer_agent": false
   },
   "alexa": {

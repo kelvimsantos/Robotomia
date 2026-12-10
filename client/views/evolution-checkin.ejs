@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= checkin.cycle %> · Oficina de Evolução</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/evolution.css" />
+</head>
+<body class="evolutionPage">
+  <%
+    const statusLabels = {
+      draft: 'Rascunho',
+      pending_approval: 'Aguardando aprovação',
+      partially_approved: 'Parcialmente aprovado',
+      approved: 'Aprovado',
+      needs_review: 'Revisão necessária',
+      running: 'Executando',
+      completed: 'Concluído',
+      rejected: 'Rejeitado'
+    };
+    const proposalLabels = {
+      pending: 'Pendente',
+      approved: 'Aprovado',
+      rejected: 'Rejeitado',
+      changes_requested: 'Ajustes pedidos',
+      running: 'Executando',
+      needs_review: 'Revisão',
+      completed: 'Concluído',
+      failed: 'Falhou'
+    };
+    const riskLabels = { low: 'Baixo', medium: 'Médio', high: 'Alto' };
+  %>
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app/evolution">🧪 Evolução</a>
+    <a class="button ghost" href="/pets">🐾 Pet</a>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="evolutionShell" data-checkin-id="<%= checkin.id %>">
+    <section class="evolutionHero">
+      <div>
+        <span class="eyebrow">Check-in de evolução</span>
+        <h1><%= checkin.cycle %></h1>
+        <p class="muted"><%= checkin.repository %>@<%= checkin.branch %></p>
+        <div class="evolutionHeroMeta">
+          <span class="badge status-<%= checkin.status %>"><%= statusLabels[checkin.status] || checkin.status %></span>
+          <span class="badge badge-neutral"><%= checkin.proposals.length %> proposta(s)</span>
+          <span class="badge badge-neutral">Criado em <%= new Date(checkin.createdAt).toLocaleString('pt-BR') %></span>
+        </div>
+      </div>
+      <div class="evolutionHeroActions">
+        <a class="button ghost" href="/app/evolution">← Voltar</a>
+        <button id="refreshAllBtn" class="button primary" type="button">Atualizar status</button>
+      </div>
+    </section>
+
+    <div id="checkinActionError" class="evolutionAlert" role="alert" hidden></div>
+
+    <section class="evolutionDetailGrid">
+      <div class="evolutionDetailMain">
+        <div class="evolutionCard">
+          <div class="evolutionCardHeader">
+            <div>
+              <h2>Documento de check-in</h2>
+              <p class="muted">Registro Markdown gerado e salvo para auditoria.</p>
+            </div>
+          </div>
+          <pre class="evolutionMarkdown"><%= checkin.markdown %></pre>
+        </div>
+
+        <div class="evolutionCard">
+          <div class="evolutionCardHeader">
+            <div>
+              <h2>Propostas</h2>
+              <p class="muted">Aprove, rejeite ou peça ajustes. Só propostas aprovadas podem ser executadas.</p>
+            </div>
+          </div>
+
+          <div class="proposalCardList">
+            <% checkin.proposals.forEach((proposal) => { %>
+              <article class="proposalCard risk-<%= proposal.risk %>" data-proposal-id="<%= proposal.id %>">
+                <header class="proposalCardHeader">
+                  <div>
+                    <span class="proposalId"><%= proposal.id %></span>
+                    <h3><%= proposal.title %></h3>
+                  </div>
+                  <div class="proposalBadges">
+                    <span class="badge risk-<%= proposal.risk %>">Risco <%= riskLabels[proposal.risk] || proposal.risk %></span>
+                    <span class="badge status-<%= proposal.status %>"><%= proposalLabels[proposal.status] || proposal.status %></span>
+                  </div>
+                </header>
+
+                <% if (proposal.summary) { %>
+                  <p class="proposalSummary"><%= proposal.summary %></p>
+                <% } %>
+
+                <dl class="proposalMeta">
+                  <div>
+                    <dt>Arquivos</dt>
+                    <dd><% proposal.files.forEach((file, index) => { %><code><%= file %></code><%= index < proposal.files.length - 1 ? ', ' : '' %><% }) %></dd>
+                  </div>
+                  <% if (proposal.tests.length) { %>
+                    <div>
+                      <dt>Testes</dt>
+                      <dd><%= proposal.tests.join(', ') %></dd>
+                    </div>
+                  <% } %>
+                  <% if (proposal.acceptance) { %>
+                    <div>
+                      <dt>Critérios de aceite</dt>
+                      <dd><%= proposal.acceptance %></dd>
+                    </div>
+                  <% } %>
+                  <% if (proposal.rollback) { %>
+                    <div>
+                      <dt>Rollback</dt>
+                      <dd><%= proposal.rollback %></dd>
+                    </div>
+                  <% } %>
+                </dl>
+
+                <% if (proposal.decisionComment) { %>
+                  <div class="proposalDecisionNote">
+                    <strong>Comentário da decisão:</strong> <%= proposal.decisionComment %>
+                  </div>
+                <% } %>
+
+                <% if (proposal.status === 'pending' || proposal.status === 'changes_requested') { %>
+                  <div class="proposalDecision">
+                    <input class="decisionComment" placeholder="Comentário opcional para a decisão" />
+                    <div class="proposalDecisionButtons">
+                      <button class="button primary" type="button" data-decision="approve">Aprovar</button>
+                      <button class="button ghost" type="button" data-decision="request_changes">Pedir ajuste</button>
+                      <button class="button danger" type="button" data-decision="reject">Rejeitar</button>
+                    </div>
+                  </div>
+                <% } %>
+
+                <% if (proposal.status === 'approved' && !proposal.runId) { %>
+                  <div class="proposalRun">
+                    <label class="inlineCheck"><input type="checkbox" class="switchRepository" /> Confirmar troca de repositório, se necessário</label>
+                    <button class="button primary" type="button" data-action="run">Executar no OpenHands</button>
+                  </div>
+                <% } %>
+
+                <% if (proposal.runId) { %>
+                  <div class="proposalRunInfo">
+                    <div>
+                      <span class="muted">Run:</span> <strong><%= proposal.runStatus || 'iniciando' %></strong>
+                      <% if (proposal.prUrl) { %>
+                        <a href="<%= proposal.prUrl %>" target="_blank" rel="noopener">Abrir Pull Request</a>
+                      <% } %>
+                    </div>
+                    <% if (proposal.lastMessage) { %>
+                      <pre class="proposalLastMessage"><%= proposal.lastMessage %></pre>
+                    <% } %>
+                    <button class="button ghost" type="button" data-action="refresh">Atualizar esta run</button>
+                  </div>
+                <% } %>
+              </article>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+
+      <aside class="evolutionDetailAside">
+        <div class="evolutionCard">
+          <h2>O que foi observado</h2>
+          <% if (checkin.signals.length) { %>
+            <ul class="evolutionList">
+              <% checkin.signals.forEach((signal) => { %><li><%= signal %></li><% }) %>
+            </ul>
+          <% } else { %>
+            <p class="muted">Nenhum sinal registrado.</p>
+          <% } %>
+        </div>
+
+        <div class="evolutionCard">
+          <h2>Perguntas abertas</h2>
+          <% if (checkin.questions.length) { %>
+            <ul class="evolutionList">
+              <% checkin.questions.forEach((question) => { %><li><%= question %></li><% }) %>
+            </ul>
+          <% } else { %>
+            <p class="muted">Nenhuma pergunta no momento.</p>
+          <% } %>
+        </div>
+
+        <div class="evolutionCard">
+          <h2>Auditoria</h2>
+          <dl class="evolutionMetaList">
+            <div><dt>Criado por</dt><dd><%= checkin.createdBy || '—' %></dd></div>
+            <div><dt>Aprovado por</dt><dd><%= checkin.approvedBy || '—' %></dd></div>
+            <div><dt>Aprovado em</dt><dd><%= checkin.approvedAt ? new Date(checkin.approvedAt).toLocaleString('pt-BR') : '—' %></dd></div>
+            <div><dt>Fechado em</dt><dd><%= checkin.closedAt ? new Date(checkin.closedAt).toLocaleString('pt-BR') : '—' %></dd></div>
+          </dl>
+          <div class="eventList">
+            <% (checkin.events || []).slice().reverse().forEach((event) => { %>
+              <div class="eventItem">
+                <span class="eventDot"></span>
+                <div>
+                  <strong><%= event.type %></strong>
+                  <small><%= event.message %></small>
+                  <small><%= event.at ? new Date(event.at).toLocaleString('pt-BR') : '' %></small>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="/evolution.js?v=1"></script>
+</body>
+</html>

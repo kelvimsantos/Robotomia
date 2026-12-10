@@ -72,7 +72,8 @@ async function createSession(userId) {
   return token;
 }
 
-async function loadAccount(req, res, next) {
+export async function loadAccount(req, res, next) {
+  if (req.account) return next();
   try {
     const token = readCookie(req, SESSION_COOKIE);
     if (!token || !dbReady()) return next();
