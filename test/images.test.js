@@ -8,7 +8,7 @@ import {
 } from "../server/images/routes.js";
 import { deleteImage, imagePath } from "../server/images/tempStore.js";
 
-function makeApp({ generator, config } = {}) {
+function makeApp({ generator, config, verifyToken } = {}) {
   const app = express();
   app.set("view engine", "ejs");
   app.set("views", "client/views");
@@ -19,7 +19,7 @@ function makeApp({ generator, config } = {}) {
     }
     next();
   });
-  app.use("/api/images", createImageApiRouter({ generator, config }));
+  app.use("/api/images", createImageApiRouter({ generator, config, verifyToken }));
   app.use("/app/images", createImagePageRouter({ config }));
   return app;
 }
@@ -28,7 +28,16 @@ const gateCookie = () => `luna_gate=${createGateToken()}`;
 const fakeConfig = () => ({ configured: true, model: "test-image-model" });
 
 test("images: API e página exigem o admin do gate", async () => {
-  const app = makeApp({ config: fakeConfig });
+  const app = makeApp({
+    config: fakeConfig,
+    verifyToken: async () => ({
+      configured: true,
+      status: 200,
+      success: true,
+      tokenStatus: "active",
+      accountIdPresent: true
+    })
+  });
 
   const accountApi = await request(app).get("/api/images/config").set("x-account", "1");
   assert.equal(accountApi.status, 403);
@@ -36,6 +45,12 @@ test("images: API e página exigem o admin do gate", async () => {
   const gateApi = await request(app).get("/api/images/config").set("Cookie", gateCookie());
   assert.equal(gateApi.status, 200);
   assert.equal(gateApi.body.configured, true);
+
+  const diagnostic = await request(app)
+    .get("/api/images/diagnose")
+    .set("Cookie", gateCookie());
+  assert.equal(diagnostic.status, 200);
+  assert.equal(diagnostic.body.success, true);
 
   const accountPage = await request(app).get("/app/images").set("x-account", "1");
   assert.equal(accountPage.status, 403);

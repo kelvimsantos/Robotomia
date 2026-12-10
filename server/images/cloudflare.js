@@ -52,12 +52,19 @@ export async function generateImage({ prompt, steps = 4, env = process.env } = {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) {
+    const providerCode = payload?.errors?.find((item) => item.code)?.code;
     const detail = payload?.errors?.map((item) => item.message).filter(Boolean).join("; ")
       || payload?.messages?.join("; ")
       || `Cloudflare retornou HTTP ${response.status}.`;
-    const error = new Error(`Falha na Cloudflare: ${detail}`);
+    let message = `Falha na Cloudflare (HTTP ${response.status}${providerCode ? `, código ${providerCode}` : ""}): ${detail}`;
+    if (response.status === 401 || response.status === 403 || providerCode === 10000) {
+      message += " Verifique se o token está ativo, se tem permissão Workers AI e se o Account ID pertence à mesma conta.";
+    }
+    const error = new Error(message);
     error.status = 502;
     error.code = "image_provider_error";
+    error.providerStatus = response.status;
+    error.providerCode = providerCode || null;
     throw error;
   }
 
@@ -74,5 +81,31 @@ export async function generateImage({ prompt, steps = 4, env = process.env } = {
     contentType: "image/jpeg",
     model: IMAGE_MODEL,
     steps: cleanSteps
+  };
+}
+
+
+export async function verifyCloudflareToken({ env = process.env } = {}) {
+  const config = imageGenerationConfig(env);
+  if (!config.configured) {
+    return {
+      configured: false,
+      success: false,
+      error: "Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no ambiente."
+    };
+  }
+
+  const response = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
+    headers: { Authorization: `Bearer ${config.apiToken}` }
+  });
+  const payload = await response.json().catch(() => null);
+  return {
+    configured: true,
+    status: response.status,
+    success: Boolean(payload?.success),
+    tokenStatus: payload?.result?.status || null,
+    errors: payload?.errors || [],
+    messages: payload?.messages || [],
+    accountIdPresent: Boolean(config.accountId)
   };
 }

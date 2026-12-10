@@ -1,6 +1,6 @@
 import express from "express";
 import { isGateOpen } from "../gate.js";
-import { generateImage, imageGenerationConfig } from "./cloudflare.js";
+import { generateImage, imageGenerationConfig, verifyCloudflareToken } from "./cloudflare.js";
 import {
   cleanupOldImages, deleteImage, imagePath, listImages, saveImage, TEMP_IMAGE_MAX_AGE_MS
 } from "./tempStore.js";
@@ -43,6 +43,7 @@ function createLimiter({ limit = 10, windowMs = 60_000 } = {}) {
 export function createImageApiRouter({
   generator = generateImage,
   config = imageGenerationConfig,
+  verifyToken = verifyCloudflareToken,
   store = { saveImage, imagePath, listImages, deleteImage, cleanupOldImages }
 } = {}) {
   const router = express.Router();
@@ -56,6 +57,18 @@ export function createImageApiRouter({
       model: settings.model,
       tempMaxAgeMs: TEMP_IMAGE_MAX_AGE_MS
     });
+  });
+
+  router.get("/diagnose", requireAdminApi, async (req, res) => {
+    try {
+      const result = await verifyToken();
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return res.status(502).json({
+        success: false,
+        error: error.message || "Falha ao verificar o token da Cloudflare."
+      });
+    }
   });
 
   router.post("/generate", requireAdminApi, limiter, async (req, res) => {
@@ -94,7 +107,9 @@ export function createImageApiRouter({
       return res.status(error.status || 500).json({
         success: false,
         error: error.message || "Falha ao gerar imagem.",
-        code: error.code || "image_error"
+        code: error.code || "image_error",
+        providerStatus: error.providerStatus || null,
+        providerCode: error.providerCode || null
       });
     }
   });
