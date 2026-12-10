@@ -102,6 +102,9 @@ const setupApp = async () => {
       const evolution = createEvolutionModule();
       app.use("/api/evolution", evolution.apiRouter);
       app.use("/app/evolution", evolution.pageRouter);
+      if (!evolution.config.openhands.apiKey) {
+        console.warn('⚠️ Oficina de Evolução ativa sem OPENHANDS_CLOUD_API_KEY; execuções ficarão bloqueadas.');
+      }
       console.log('✅ Oficina de Evolução configurada em /app/evolution');
     }
     console.log('🔐 Acesso rápido: GET /gate · POST /gate');

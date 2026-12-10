@@ -14,7 +14,7 @@ export const TEST_CONFIG = {
   enabled: true,
   repositories: ["kelvimsantos/Robotomia"],
   activeRepository: "kelvimsantos/Robotomia",
-  defaultBranch: "main",
+  defaultBranch: "master",
   requirePr: true,
   maxProposalsPerCheckin: 10,
   maxRunsPerCheckin: 5,

@@ -13,6 +13,27 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # Oficina de Evolução (Fase 7)
+      # OPENHANDS_CLOUD_API_KEY é secreta: cole o valor no painel do Render.
+      # Nunca comite a chave real no repositório.
+      - key: OPENHANDS_CLOUD_API_KEY
+        sync: false
+      - key: OPENHANDS_BASE_URL
+        value: "https://app.all-hands.dev"
+      - key: EVOLUTION_ENABLED
+        value: "true"
+      - key: EVOLUTION_REPOSITORIES
+        value: "kelvimsantos/Robotomia"
+      - key: EVOLUTION_ACTIVE_REPOSITORY
+        value: "kelvimsantos/Robotomia"
+      - key: EVOLUTION_DEFAULT_BRANCH
+        value: "master"
+      - key: EVOLUTION_REQUIRE_PR
+        value: "true"
+      - key: EVOLUTION_MAX_PROPOSALS
+        value: "10"
+      - key: EVOLUTION_MAX_RUNS
+        value: "5"
       - key: APP_ENCRYPTION_KEY
         sync: false
       - key: APP_URL
