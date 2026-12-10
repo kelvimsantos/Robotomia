@@ -6,8 +6,7 @@ import { createGateToken } from "../server/gate.js";
 import {
   createImageApiRouter, createImagePageRouter
 } from "../server/images/routes.js";
-import { imagePath } from "../server/images/tempStore.js";
-import fs from "node:fs/promises";
+import { deleteImage, imagePath } from "../server/images/tempStore.js";
 
 function makeApp({ generator, config } = {}) {
   const app = express();
@@ -78,7 +77,30 @@ test("images: gera uma imagem e serve o arquivo temporário", async () => {
   assert.match(served.headers["content-type"], /image\/jpeg/);
   assert.deepEqual(served.body, buffer);
 
-  await fs.unlink(file).catch(() => {});
+  const listed = await request(app)
+    .get("/api/images")
+    .set("Cookie", gateCookie());
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.images.length, 1);
+  assert.equal(listed.body.images[0].id, id);
+  assert.equal(listed.body.images[0].prompt, "um robô azul");
+
+  const removed = await request(app)
+    .delete(`/api/images/${id}`)
+    .set("Cookie", gateCookie());
+  assert.equal(removed.status, 200);
+
+  const afterDelete = await request(app)
+    .get(`/api/images/${id}`)
+    .set("Cookie", gateCookie());
+  assert.equal(afterDelete.status, 404);
+
+  const listedAfterDelete = await request(app)
+    .get("/api/images")
+    .set("Cookie", gateCookie());
+  assert.equal(listedAfterDelete.body.images.length, 0);
+
+  await deleteImage(id);
 });
 
 test("images: valida prompt vazio e erro de configuração", async () => {

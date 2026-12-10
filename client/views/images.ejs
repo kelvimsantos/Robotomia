@@ -85,13 +85,47 @@
           <img id="generatedImage" alt="Imagem gerada pela IA" />
           <figcaption>
             <span id="imageMeta"></span>
-            <a id="downloadImage" class="button ghost" download>Baixar</a>
+            <div class="imagesResultActions">
+              <a id="downloadImage" class="button ghost" download>Baixar</a>
+              <button id="deleteCurrentBtn" type="button" class="button danger">Excluir</button>
+            </div>
           </figcaption>
         </figure>
         <div id="imageError" class="imagesAlert" role="alert" hidden></div>
       </div>
     </section>
+
+    <section class="imagesGallerySection">
+      <div class="imagesGalleryHeader">
+        <div>
+          <h2>Imagens salvas</h2>
+          <p class="muted">
+            Arquivos temporários deste servidor. Clique em uma imagem para visualizar
+            e use o botão <strong>Excluir</strong> para apagar o arquivo.
+          </p>
+        </div>
+        <button id="refreshGalleryBtn" type="button" class="button ghost">Atualizar galeria</button>
+      </div>
+      <div id="galleryStatus" class="imagesStatus" aria-live="polite"></div>
+      <div id="imageGallery" class="imageGallery"></div>
+      <div id="galleryEmpty" class="imagesEmpty" hidden>Nenhuma imagem salva ainda.</div>
+    </section>
   </main>
+
+  <dialog id="imageViewer" class="imageViewer">
+    <div class="imageViewerPanel">
+      <header class="imageViewerHeader">
+        <h2>Visualizar imagem</h2>
+        <button id="closeViewerBtn" type="button" class="imageViewerClose" aria-label="Fechar">×</button>
+      </header>
+      <img id="viewerImage" alt="Imagem gerada pela IA" />
+      <p id="viewerPrompt" class="muted"></p>
+      <div class="imageViewerActions">
+        <a id="viewerDownload" class="button ghost" download>Baixar</a>
+        <button id="viewerDeleteBtn" type="button" class="button danger">Excluir imagem</button>
+      </div>
+    </div>
+  </dialog>
 
   <script type="application/json" id="imagesConfig"><%- JSON.stringify({ configured, model, tempMaxAgeMinutes }) %></script>
   <script src="/images.js?v=1"></script>

@@ -2,7 +2,7 @@ import express from "express";
 import { isGateOpen } from "../gate.js";
 import { generateImage, imageGenerationConfig } from "./cloudflare.js";
 import {
-  cleanupOldImages, imagePath, saveImage, TEMP_IMAGE_MAX_AGE_MS
+  cleanupOldImages, deleteImage, imagePath, listImages, saveImage, TEMP_IMAGE_MAX_AGE_MS
 } from "./tempStore.js";
 
 function pageAccount(req) {
@@ -43,7 +43,7 @@ function createLimiter({ limit = 10, windowMs = 60_000 } = {}) {
 export function createImageApiRouter({
   generator = generateImage,
   config = imageGenerationConfig,
-  store = { saveImage, imagePath, cleanupOldImages }
+  store = { saveImage, imagePath, listImages, deleteImage, cleanupOldImages }
 } = {}) {
   const router = express.Router();
   const limiter = createLimiter();
@@ -71,7 +71,14 @@ export function createImageApiRouter({
 
       await store.cleanupOldImages();
       const result = await generator({ prompt, steps });
-      const id = await store.saveImage(result.buffer);
+      const createdAt = new Date().toISOString();
+      const id = await store.saveImage(result.buffer, {
+        prompt,
+        steps: result.steps,
+        model: result.model,
+        mime: result.contentType || "image/jpeg",
+        createdAt
+      });
       return res.json({
         success: true,
         image: {
@@ -80,7 +87,7 @@ export function createImageApiRouter({
           prompt,
           steps: result.steps,
           model: result.model,
-          createdAt: new Date().toISOString()
+          createdAt
         }
       });
     } catch (error) {
@@ -90,6 +97,19 @@ export function createImageApiRouter({
         code: error.code || "image_error"
       });
     }
+  });
+
+  router.get("/", requireAdminApi, async (req, res) => {
+    const images = await store.listImages();
+    return res.json({ success: true, images });
+  });
+
+  router.delete("/:id", requireAdminApi, async (req, res) => {
+    const deleted = await store.deleteImage(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, error: "Imagem não encontrada." });
+    }
+    return res.json({ success: true });
   });
 
   router.get("/:id", requireAdminApi, async (req, res) => {
