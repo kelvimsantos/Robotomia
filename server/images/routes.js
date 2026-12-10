@@ -1,6 +1,8 @@
 import express from "express";
 import { isGateOpen } from "../gate.js";
-import { generateImage, imageGenerationConfig, verifyCloudflareToken } from "./cloudflare.js";
+import {
+  diagnoseCloudflareAccess, generateImage, imageGenerationConfig, verifyCloudflareToken
+} from "./cloudflare.js";
 import {
   cleanupOldImages, deleteImage, imagePath, listImages, saveImage, TEMP_IMAGE_MAX_AGE_MS
 } from "./tempStore.js";
@@ -44,6 +46,7 @@ export function createImageApiRouter({
   generator = generateImage,
   config = imageGenerationConfig,
   verifyToken = verifyCloudflareToken,
+  diagnoseAccess = diagnoseCloudflareAccess,
   store = { saveImage, imagePath, listImages, deleteImage, cleanupOldImages }
 } = {}) {
   const router = express.Router();
@@ -67,6 +70,18 @@ export function createImageApiRouter({
       return res.status(502).json({
         success: false,
         error: error.message || "Falha ao verificar o token da Cloudflare."
+      });
+    }
+  });
+
+  router.get("/diagnose/access", requireAdminApi, async (req, res) => {
+    try {
+      const result = await diagnoseAccess();
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return res.status(502).json({
+        success: false,
+        error: error.message || "Falha ao diagnosticar o acesso à Cloudflare."
       });
     }
   });

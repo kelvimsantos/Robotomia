@@ -8,7 +8,7 @@ import {
 } from "../server/images/routes.js";
 import { deleteImage, imagePath } from "../server/images/tempStore.js";
 
-function makeApp({ generator, config, verifyToken } = {}) {
+function makeApp({ generator, config, verifyToken, diagnoseAccess } = {}) {
   const app = express();
   app.set("view engine", "ejs");
   app.set("views", "client/views");
@@ -19,7 +19,7 @@ function makeApp({ generator, config, verifyToken } = {}) {
     }
     next();
   });
-  app.use("/api/images", createImageApiRouter({ generator, config, verifyToken }));
+  app.use("/api/images", createImageApiRouter({ generator, config, verifyToken, diagnoseAccess }));
   app.use("/app/images", createImagePageRouter({ config }));
   return app;
 }
@@ -36,6 +36,13 @@ test("images: API e página exigem o admin do gate", async () => {
       success: true,
       tokenStatus: "active",
       accountIdPresent: true
+    }),
+    diagnoseAccess: async () => ({
+      configured: true,
+      accountIdLength: 32,
+      token: { status: 200, success: true, code: null, message: null },
+      account: { status: 200, success: true, code: null, message: null },
+      workersAi: { status: 200, success: true, code: null, message: null }
     })
   });
 
@@ -51,6 +58,12 @@ test("images: API e página exigem o admin do gate", async () => {
     .set("Cookie", gateCookie());
   assert.equal(diagnostic.status, 200);
   assert.equal(diagnostic.body.success, true);
+
+  const access = await request(app)
+    .get("/api/images/diagnose/access")
+    .set("Cookie", gateCookie());
+  assert.equal(access.status, 200);
+  assert.equal(access.body.success, true);
 
   const accountPage = await request(app).get("/app/images").set("x-account", "1");
   assert.equal(accountPage.status, 403);

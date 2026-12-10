@@ -109,3 +109,40 @@ export async function verifyCloudflareToken({ env = process.env } = {}) {
     accountIdPresent: Boolean(config.accountId)
   };
 }
+
+
+export async function diagnoseCloudflareAccess({ env = process.env } = {}) {
+  const config = imageGenerationConfig(env);
+  if (!config.configured) {
+    return {
+      configured: false,
+      error: "Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no ambiente."
+    };
+  }
+
+  const headers = { Authorization: `Bearer ${config.apiToken}` };
+  const accountBase = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}`;
+  const [tokenResponse, accountResponse, workersAiResponse] = await Promise.all([
+    fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", { headers }),
+    fetch(accountBase, { headers }),
+    fetch(`${accountBase}/ai/models/search?per_page=1`, { headers })
+  ]);
+
+  async function summarize(response) {
+    const payload = await response.json().catch(() => null);
+    return {
+      status: response.status,
+      success: Boolean(payload?.success),
+      code: payload?.errors?.[0]?.code || null,
+      message: payload?.errors?.[0]?.message || null
+    };
+  }
+
+  return {
+    configured: true,
+    accountIdLength: config.accountId.length,
+    token: await summarize(tokenResponse),
+    account: await summarize(accountResponse),
+    workersAi: await summarize(workersAiResponse)
+  };
+}
