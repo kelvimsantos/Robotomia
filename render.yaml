@@ -13,6 +13,12 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # Estúdio de Imagens (Cloudflare Workers AI)
+      # Crie o token com permissão Workers AI. Nunca comite o valor real.
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
       # Oficina de Evolução (Fase 7)
       # OPENHANDS_CLOUD_API_KEY é secreta: cole o valor no painel do Render.
       # Nunca comite a chave real no repositório.

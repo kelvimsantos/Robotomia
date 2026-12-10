@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Estúdio de Imagens · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/images.css" />
+</head>
+<body class="imagesPage">
+  <header class="accountHeader">
+    <a class="brand" href="/">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/">🤖 Início</a>
+    <a class="button ghost" href="/app/evolution">🧪 Evolução</a>
+  </header>
+
+  <main class="imagesShell">
+    <section class="imagesHero">
+      <div>
+        <span class="eyebrow">Cloudflare Workers AI · FLUX.1 schnell</span>
+        <h1>Estúdio de Imagens</h1>
+        <p class="muted">
+          Descreva a cena e gere uma imagem. O arquivo fica disponível por
+          <%= tempMaxAgeMinutes %> minutos e depois é apagado automaticamente.
+        </p>
+      </div>
+      <div class="imagesHeroMeta">
+        <span class="badge <%= configured ? 'badge-good' : 'badge-warn' %>">
+          <%= configured ? 'Cloudflare configurada' : 'Cloudflare sem chave' %>
+        </span>
+        <span class="badge badge-neutral"><%= model %></span>
+      </div>
+    </section>
+
+    <% if (!configured) { %>
+      <div class="imagesAlert">
+        <strong>Falta configurar a Cloudflare.</strong>
+        Adicione <code>CLOUDFLARE_ACCOUNT_ID</code> e <code>CLOUDFLARE_API_TOKEN</code>
+        no ambiente de produção e faça o deploy.
+      </div>
+    <% } %>
+
+    <section class="imagesGrid">
+      <div class="imagesCard">
+        <h2>Novo prompt</h2>
+        <form id="imageForm" class="imagesForm">
+          <label>O que você quer gerar?
+            <textarea id="imagePrompt" name="prompt" rows="5" maxlength="2048" required
+              placeholder="Ex.: um RoboPet de fogo, estilo cartoon, fundo simples, iluminação suave"></textarea>
+          </label>
+
+          <div class="imagesPresets" aria-label="Sugestões de prompt">
+            <button type="button" class="preset" data-prompt="Um RoboPet de fogo, estilo cartoon, fundo simples, iluminação suave">🔥 RoboPet de fogo</button>
+            <button type="button" class="preset" data-prompt="Uma floresta de cristal ao amanhecer, estilo jogo de aventura, atmosfera mágica">🌲 Floresta de cristal</button>
+            <button type="button" class="preset" data-prompt="Ícone de poção de energia, pixel art, fundo transparente, contorno nítido">🧪 Poção pixel art</button>
+            <button type="button" class="preset" data-prompt="Retrato de um robô amigável, olhos grandes, metal azul, fundo escuro com neon">🤖 Robô amigável</button>
+          </div>
+
+          <div class="imagesFormRow">
+            <label>Passos <small>(mais passos = mais detalhe e mais cota)</small>
+              <select id="imageSteps" name="steps">
+                <option value="2">2 — rápido</option>
+                <option value="4" selected>4 — equilíbrio</option>
+                <option value="6">6 — detalhado</option>
+                <option value="8">8 — máximo</option>
+              </select>
+            </label>
+            <button id="imageGenerateBtn" class="button primary" type="submit" <%= configured ? '' : 'disabled' %>>
+              🎨 Gerar imagem
+            </button>
+          </div>
+
+          <div id="imageStatus" class="imagesStatus" aria-live="polite"></div>
+        </form>
+      </div>
+
+      <div class="imagesCard">
+        <h2>Resultado</h2>
+        <div id="imageEmpty" class="imagesEmpty">A imagem gerada aparece aqui.</div>
+        <figure id="imageResult" class="imagesResult" hidden>
+          <img id="generatedImage" alt="Imagem gerada pela IA" />
+          <figcaption>
+            <span id="imageMeta"></span>
+            <a id="downloadImage" class="button ghost" download>Baixar</a>
+          </figcaption>
+        </figure>
+        <div id="imageError" class="imagesAlert" role="alert" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="application/json" id="imagesConfig"><%- JSON.stringify({ configured, model, tempMaxAgeMinutes }) %></script>
+  <script src="/images.js?v=1"></script>
+</body>
+</html>

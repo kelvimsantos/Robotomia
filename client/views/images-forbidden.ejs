@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Estúdio de Imagens · acesso restrito</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/images.css" />
+</head>
+<body class="imagesPage">
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app">⚙️ Conta</a>
+    <a class="button ghost" href="/app/chat">💬 Chat</a>
+    <a class="button ghost" href="/pets">🐾 Pet</a>
+  </header>
+
+  <main class="imagesShell">
+    <section class="imagesHero">
+      <div>
+        <span class="eyebrow">Cloudflare Workers AI · FLUX.1 schnell</span>
+        <h1>Estúdio de Imagens</h1>
+        <p class="muted">Este recurso está disponível apenas para o administrador da instância.</p>
+      </div>
+      <div class="imagesHeroMeta">
+        <span class="badge badge-warn">Acesso restrito</span>
+      </div>
+    </section>
+
+    <section class="imagesCard">
+      <h2>Área administrativa</h2>
+      <p class="muted">
+        A geração de imagens consome a cota diária da Cloudflare. Por segurança,
+        o acesso fica restrito ao administrador até que o limite por usuário seja definido.
+      </p>
+      <a class="button" href="/app">Voltar para a conta</a>
+    </section>
+  </main>
+</body>
+</html>

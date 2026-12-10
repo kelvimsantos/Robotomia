@@ -96,6 +96,16 @@ const setupApp = async () => {
     app.use(accountRoutes.createAccountRouter());
     console.log('✅ Contas e instâncias configuradas');
 
+    // 🎨 Estúdio de Imagens — Cloudflare Workers AI, restrito ao admin
+    const imageRoutes = await import("./images/routes.js");
+    const { imageGenerationConfig } = await import("./images/cloudflare.js");
+    app.use("/api/images", imageRoutes.createImageApiRouter());
+    app.use("/app/images", imageRoutes.createImagePageRouter());
+    if (!imageGenerationConfig().configured) {
+      console.warn('⚠️ Estúdio de Imagens sem CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN; a página abrirá em modo configuração.');
+    }
+    console.log('🎨 Estúdio de Imagens configurado em /app/images');
+
     // 🧪 Oficina de Evolução — módulo separado, desligado por padrão
     const { isEvolutionEnabled, createEvolutionModule } = await import("./evolution/index.js");
     if (isEvolutionEnabled()) {
