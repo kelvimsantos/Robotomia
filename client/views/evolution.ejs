@@ -50,7 +50,7 @@
         <div class="evolutionCardHeader">
           <div>
             <h2>Novo check-in</h2>
-            <p class="muted">Descreva os sinais observados e as propostas que deseja revisar.</p>
+            <p class="muted">Escreva o que você quer melhorar, gere propostas com IA e aprove antes de executar.</p>
           </div>
         </div>
 
@@ -72,8 +72,8 @@
             </label>
           </div>
 
-          <label>Sinais observados <small>(um por linha)</small>
-            <textarea name="signals" rows="3" placeholder="3 timeouts no chat&#10;Testes de memória passando&#10;Usuário pediu respostas mais curtas"></textarea>
+          <label>Pedido de melhoria / sinais observados <small>(um por linha)</small>
+            <textarea name="signals" rows="4" placeholder="Ex.: quero melhorar o combate e deixar as respostas mais curtas&#10;3 timeouts no chat&#10;Testes de memória passando"></textarea>
           </label>
 
           <label>Perguntas para o usuário <small>(uma por linha)</small>
@@ -90,6 +90,7 @@
               <button type="button" id="addProposalBtn" class="button ghost">+ Adicionar proposta</button>
             </div>
           </div>
+          <p class="muted evolutionHint">O botão <strong>✨ Gerar com IA</strong> envia o pedido acima para a IA e devolve propostas para revisão. Nada é executado sem aprovação.</p>
 
           <div id="proposalList" class="proposalList"></div>
 

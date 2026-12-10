@@ -437,3 +437,5 @@ body.evolutionPage {
   font-size: .82rem;
   line-height: 1.6;
 }
+
+.evolutionHint { margin: -4px 0 4px; font-size: .82rem; }
