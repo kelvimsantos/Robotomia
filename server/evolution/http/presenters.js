@@ -25,6 +25,10 @@ export function publicRun(run) {
     lastMessage: item.lastMessage,
     verification: item.verification || {},
     error: item.error,
+    mergedAt: item.mergedAt,
+    mergedBy: item.mergedBy,
+    mergeCommitSha: item.mergeCommitSha,
+    mergeMethod: item.mergeMethod,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt
   };
@@ -50,7 +54,10 @@ export function publicProposal(proposal) {
     runId: item.runId,
     runStatus: item.runStatus,
     prUrl: item.prUrl,
-    lastMessage: item.lastMessage
+    lastMessage: item.lastMessage,
+    mergedAt: item.mergedAt,
+    mergedBy: item.mergedBy,
+    mergeCommitSha: item.mergeCommitSha
   };
 }
 
@@ -86,6 +93,7 @@ export function publicConfig(config) {
     requirePr: config.requirePr,
     maxProposalsPerCheckin: config.maxProposalsPerCheckin,
     maxRunsPerCheckin: config.maxRunsPerCheckin,
-    openhandsConfigured: Boolean(config.openhands?.apiKey)
+    openhandsConfigured: Boolean(config.openhands?.apiKey),
+    githubConfigured: Boolean(config.github?.token)
   };
 }

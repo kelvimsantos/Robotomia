@@ -26,6 +26,9 @@ services:
         sync: false
       - key: OPENHANDS_BASE_URL
         value: "https://app.all-hands.dev"
+      # GITHUB_TOKEN é secreta: fine-grained PAT com Contents e Pull requests Read/Write.
+      - key: GITHUB_TOKEN
+        sync: false
       - key: EVOLUTION_ENABLED
         value: "true"
       - key: EVOLUTION_REPOSITORIES

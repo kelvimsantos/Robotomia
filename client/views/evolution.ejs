@@ -29,7 +29,7 @@
         <h1>Oficina de Evolução</h1>
         <p class="muted">
           O robô observa, propõe e explica. Nada é executado antes da sua aprovação.
-          O OpenHands trabalha em branch isolada e o merge continua manual.
+          O OpenHands trabalha em branch isolada. Você aprova a proposta; o merge do PR pode ser feito pelo botão da run ou manualmente no GitHub.
         </p>
       </div>
       <div class="evolutionHeroMeta">
@@ -176,14 +176,24 @@
           </div>
         </div>
         <% const runStatusLabels = { pending: 'Pendente', starting: 'Iniciando', running: 'Executando', needs_review: 'Revisão', completed: 'Concluído', failed: 'Falhou', cancelled: 'Cancelado' }; %>
+        <% const hasRunningRuns = runs.some((run) => ['starting', 'running'].includes(String(run.status || ''))); %>
         <div id="runError" class="evolutionAlert" role="alert" hidden></div>
+        <% if (hasRunningRuns) { %>
+          <div class="evolutionWorking" role="status">
+            <span class="evolutionSpinner" aria-hidden="true"></span>
+            <div>
+              <strong>O OpenHands está trabalhando...</strong>
+              <span>Implementando, rodando testes, fazendo commit e abrindo o Pull Request. Esta lista atualiza sozinha.</span>
+            </div>
+          </div>
+        <% } %>
         <% if (!runs.length) { %>
           <div class="evolutionEmpty">
             <strong>Nenhuma run ainda.</strong>
             <span>Execute uma proposta aprovada ou solicite um rollback.</span>
           </div>
         <% } else { %>
-          <div class="runList">
+          <div class="runList" data-auto-refresh="<%= hasRunningRuns ? 'true' : 'false' %>">
             <% runs.forEach((run) => { %>
               <article class="runItem" data-run-id="<%= run.id %>">
                 <div class="runItemTop">
@@ -197,11 +207,21 @@
                 <% if (run.prUrl) { %>
                   <a class="runPr" href="<%= run.prUrl %>" target="_blank" rel="noopener">Abrir Pull Request</a>
                 <% } %>
+                <% if (run.mergedAt) { %>
+                  <span class="badge badge-good">Mergeado</span>
+                <% } %>
                 <% if (run.lastMessage) { %>
                   <pre class="runLastMessage"><%= run.lastMessage %></pre>
                 <% } %>
                 <div class="runActions">
                   <button class="button ghost" type="button" data-run-refresh="<%= run.id %>">Atualizar run</button>
+                  <% if (run.prUrl && run.status === 'completed' && !run.mergedAt) { %>
+                    <% if (config.githubConfigured) { %>
+                      <button class="button primary" type="button" data-run-merge="<%= run.id %>">✅ Aprovar e mergear</button>
+                    <% } else { %>
+                      <span class="muted">Merge manual no GitHub.</span>
+                    <% } %>
+                  <% } %>
                 </div>
               </article>
             <% }) %>

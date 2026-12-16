@@ -10,6 +10,9 @@ export const FORBIDDEN_PATHS = [
   "server/evolution/http/routes.js",
   "server/evolution/services/runOrchestrator.js",
   "server/evolution/services/runService.js",
+  "server/evolution/services/mergeService.js",
+  "server/evolution/adapters/githubClient.js",
+  "server/evolution/config.js",
   "server/evolution/index.js",
   "render.yaml",
   ".github/workflows/**"

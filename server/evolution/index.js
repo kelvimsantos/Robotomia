@@ -10,6 +10,7 @@ import { createAiProposalGenerator } from "./adapters/aiProposalGenerator.js";
 import { askGroq } from "../ai/groq.js";
 import { createRunService } from "./services/runService.js";
 import { createCheckinService } from "./services/checkinService.js";
+import { createMergeService } from "./services/mergeService.js";
 import { createEvolutionApiRouter, createEvolutionPageRouter } from "./http/routes.js";
 
 export function createEvolutionModule({ env = process.env } = {}) {
@@ -36,10 +37,11 @@ export function createEvolutionModule({ env = process.env } = {}) {
     proposalGenerator,
     config
   });
+  const mergeService = createMergeService({ runRepository, config });
 
   return {
     config,
-    apiRouter: createEvolutionApiRouter({ runService, checkinService, config }),
+    apiRouter: createEvolutionApiRouter({ runService, checkinService, mergeService, config }),
     pageRouter: createEvolutionPageRouter({ checkinService, runService, config })
   };
 }

@@ -30,6 +30,10 @@
       failed: 'Falhou'
     };
     const riskLabels = { low: 'Baixo', medium: 'Médio', high: 'Alto' };
+    const runningProposals = checkin.proposals.filter((proposal) =>
+      proposal.status === 'running' || ['starting', 'running'].includes(String(proposal.runStatus || ''))
+    );
+    const hasRunningProposals = runningProposals.length > 0;
   %>
   <header class="accountHeader">
     <a class="brand" href="/app">LunaTech</a>
@@ -44,7 +48,7 @@
     </form>
   </header>
 
-  <main class="evolutionShell" data-checkin-id="<%= checkin.id %>">
+  <main class="evolutionShell" data-checkin-id="<%= checkin.id %>" data-auto-refresh="<%= hasRunningProposals ? 'true' : 'false' %>">
     <section class="evolutionHero">
       <div>
         <span class="eyebrow">Check-in de evolução</span>
@@ -63,6 +67,16 @@
     </section>
 
     <div id="checkinActionError" class="evolutionAlert" role="alert" hidden></div>
+
+    <% if (hasRunningProposals) { %>
+      <div class="evolutionWorking" id="evolutionWorking" role="status">
+        <span class="evolutionSpinner" aria-hidden="true"></span>
+        <div>
+          <strong>O OpenHands está trabalhando...</strong>
+          <span>Implementando, rodando testes, fazendo commit e abrindo o Pull Request. Esta página atualiza sozinha.</span>
+        </div>
+      </div>
+    <% } %>
 
     <section class="evolutionDetailGrid">
       <div class="evolutionDetailMain">
@@ -153,16 +167,32 @@
 
                 <% if (proposal.runId) { %>
                   <div class="proposalRunInfo">
-                    <div>
+                    <div class="proposalRunStatus">
+                      <span class="badge status-<%= proposal.status %>"><%= proposalLabels[proposal.status] || proposal.status %></span>
                       <span class="muted">Run:</span> <strong><%= proposal.runStatus || 'iniciando' %></strong>
                       <% if (proposal.prUrl) { %>
-                        <a href="<%= proposal.prUrl %>" target="_blank" rel="noopener">Abrir Pull Request</a>
+                        <a class="runPr" href="<%= proposal.prUrl %>" target="_blank" rel="noopener">Abrir Pull Request</a>
+                      <% } %>
+                      <% if (proposal.mergedAt) { %>
+                        <span class="badge badge-good">Mergeado</span>
                       <% } %>
                     </div>
                     <% if (proposal.lastMessage) { %>
-                      <pre class="proposalLastMessage"><%= proposal.lastMessage %></pre>
+                      <div class="proposalLastMessageBox">
+                        <span class="proposalLastMessageLabel">Última resposta do OpenHands</span>
+                        <pre class="proposalLastMessage"><%= proposal.lastMessage %></pre>
+                      </div>
                     <% } %>
-                    <button class="button ghost" type="button" data-action="refresh">Atualizar esta run</button>
+                    <div class="proposalRunActions">
+                      <button class="button ghost" type="button" data-action="refresh">Atualizar esta run</button>
+                      <% if (proposal.prUrl && proposal.status === 'completed' && !proposal.mergedAt) { %>
+                        <% if (config.githubConfigured) { %>
+                          <button class="button primary" type="button" data-action="merge" data-run-id="<%= proposal.runId %>">✅ Aprovar e mergear</button>
+                        <% } else { %>
+                          <span class="muted">Merge manual: configure GITHUB_TOKEN para liberar o botão.</span>
+                        <% } %>
+                      <% } %>
+                    </div>
                   </div>
                 <% } %>
               </article>

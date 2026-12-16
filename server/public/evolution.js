@@ -212,6 +212,22 @@
           return;
         }
 
+        if (actionButton.dataset.action === "merge") {
+          if (!window.confirm("Aprovar e mergear este Pull Request? O código será mergeado na branch base.")) return;
+          setBusy(actionButton, true, "Mergeando...");
+          await postJson(`/runs/${encodeURIComponent(actionButton.dataset.runId)}/merge`, {
+            confirm: true,
+            method: "squash"
+          });
+          try {
+            await postJson(`/checkins/${encodeURIComponent(checkinId)}/refresh`, {});
+          } catch {
+            // O merge já foi concluído; a próxima atualização sincroniza o check-in.
+          }
+          window.location.reload();
+          return;
+        }
+
         setBusy(actionButton, true);
         if (actionButton.dataset.action === "run") {
           const allowSwitch = card.querySelector(".switchRepository")?.checked === true;
@@ -243,6 +259,26 @@
         setBusy(event.currentTarget, false);
       }
     });
+
+    if (detail.dataset.autoRefresh === "true") {
+      const tick = async () => {
+        try {
+          const result = await postJson(`/checkins/${encodeURIComponent(checkinId)}/refresh`, {});
+          const proposals = result.checkin?.proposals || [];
+          const stillRunning = proposals.some((proposal) =>
+            proposal.status === "running" || ["starting", "running"].includes(String(proposal.runStatus || ""))
+          );
+          if (!stillRunning) {
+            window.location.reload();
+            return;
+          }
+        } catch (error) {
+          showError(errorBox, error);
+        }
+        setTimeout(tick, 10000);
+      };
+      setTimeout(tick, 6000);
+    }
   }
 
   const rollbackForm = document.getElementById("rollbackForm");
@@ -280,7 +316,34 @@
     });
   }
 
+  const autoRefreshRunList = document.querySelector('.runList[data-auto-refresh="true"]');
+  if (autoRefreshRunList) {
+    setTimeout(() => window.location.reload(), 10000);
+  }
+
   document.addEventListener("click", async (event) => {
+    const mergeButton = event.target.closest("[data-run-merge]");
+    if (mergeButton) {
+      if (!window.confirm("Aprovar e mergear este Pull Request? O código será mergeado na branch base.")) return;
+      const errorBox = document.getElementById("runError");
+      hideError(errorBox);
+      mergeButton.disabled = true;
+      const original = mergeButton.textContent;
+      mergeButton.textContent = "Mergeando...";
+      try {
+        await postJson(`/runs/${encodeURIComponent(mergeButton.dataset.runMerge)}/merge`, {
+          confirm: true,
+          method: "squash"
+        });
+        window.location.reload();
+      } catch (error) {
+        showError(errorBox, error);
+        mergeButton.disabled = false;
+        mergeButton.textContent = original;
+      }
+      return;
+    }
+
     const button = event.target.closest("[data-run-refresh]");
     if (!button) return;
     const errorBox = document.getElementById("runError");

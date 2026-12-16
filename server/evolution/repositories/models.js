@@ -27,7 +27,11 @@ const EvolutionRunSchema = new mongoose.Schema(
     executionStatus: { type: String, default: "" },
     lastMessage: { type: String, default: "" },
     verification: { type: Object, default: {} },
-    error: { type: String, default: "" }
+    error: { type: String, default: "" },
+    mergedAt: { type: Date, default: null },
+    mergedBy: { type: String, default: "" },
+    mergeCommitSha: { type: String, default: "" },
+    mergeMethod: { type: String, default: "" }
   },
   { timestamps: true }
 );
@@ -60,7 +64,10 @@ const ProposalSchema = new mongoose.Schema(
     runId: { type: String, default: "" },
     runStatus: { type: String, default: "" },
     prUrl: { type: String, default: "" },
-    lastMessage: { type: String, default: "" }
+    lastMessage: { type: String, default: "" },
+    mergedAt: { type: Date, default: null },
+    mergedBy: { type: String, default: "" },
+    mergeCommitSha: { type: String, default: "" }
   },
   { _id: false }
 );

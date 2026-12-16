@@ -139,6 +139,9 @@ export function createCheckinService({ checkinRepository, runService, proposalGe
         proposal.runStatus = run.status || "";
         proposal.prUrl = run.prUrl || "";
         proposal.lastMessage = run.lastMessage || "";
+        proposal.mergedAt = run.mergedAt || null;
+        proposal.mergedBy = run.mergedBy || "";
+        proposal.mergeCommitSha = run.mergeCommitSha || "";
 
         if (run.status === "completed") proposal.status = "completed";
         else if (run.status === "failed") proposal.status = "failed";

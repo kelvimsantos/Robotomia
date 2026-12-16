@@ -51,7 +51,7 @@ function pageAccount(req) {
   return req.account?.user || { name: "Acesso de teste", email: "gate" };
 }
 
-export function createEvolutionApiRouter({ runService, checkinService, config }) {
+export function createEvolutionApiRouter({ runService, checkinService, mergeService, config }) {
   const router = express.Router();
   router.use(requireApiAccess);
 
@@ -173,6 +173,17 @@ export function createEvolutionApiRouter({ runService, checkinService, config })
     const run = await runService.refreshRun(req.params.id, {
       actor: actorFor(req),
       admin: isAdmin(req)
+    });
+    return res.json({ success: true, run: publicRun(run) });
+  }));
+
+  router.post("/runs/:id/merge", apiHandler(async (req, res) => {
+    const body = req.body || {};
+    const run = await mergeService.mergeRun(req.params.id, {
+      actor: actorFor(req),
+      admin: isAdmin(req),
+      method: body.method || "squash",
+      confirm: body.confirm === true
     });
     return res.json({ success: true, run: publicRun(run) });
   }));

@@ -23,6 +23,9 @@ export const TEST_CONFIG = {
     // Para teste local, cole a chave aqui ou use OPENHANDS_CLOUD_API_KEY.
     // Nunca comite uma chave real.
     apiKey: ""
+  },
+  github: {
+    token: ""
   }
 };
 
@@ -56,6 +59,9 @@ export function loadEvolutionConfig(env = process.env) {
     openhands: {
       baseUrl: env.OPENHANDS_BASE_URL || TEST_CONFIG.openhands.baseUrl,
       apiKey: env.OPENHANDS_CLOUD_API_KEY || env.OPENHANDS_API_KEY || TEST_CONFIG.openhands.apiKey
+    },
+    github: {
+      token: env.GITHUB_TOKEN || env.GITHUB_MERGE_TOKEN || TEST_CONFIG.github.token
     }
   };
 }
