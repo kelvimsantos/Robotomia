@@ -80,3 +80,78 @@ test("idleMind: classifies low happiness, high stress and negative emotions as b
   assert.equal(isBadMood({ happiness: 70, stress: 10, emotion: "SADNESS" }), true);
   assert.equal(isBadMood({ happiness: 70, stress: 10, emotion: "JOY" }), false);
 });
+
+test("idleMind: usa lembrança recente para perguntar sobre tópico aprendido", () => {
+  const thought = buildIdleThought({
+    mood: { happiness: 80, stress: 10, emotion: "JOY" },
+    personality,
+    knownTopics: [{ topic: "jazz", likeness: 80, interactions: 3, messages: 4 }],
+    recent: [{
+      topics: ["jazz"],
+      user: "Eu comecei a ouvir jazz por causa do meu avô, que tinha discos antigos."
+    }],
+    lastTopics: [],
+    lastIntents: ["observacao", "pergunta", "sugestao"],
+    random: () => 0
+  });
+  assert.equal(thought.intent, "memoria");
+  assert.match(thought.reply, /jazz/);
+  assert.match(thought.reply, /meu avô/);
+});
+
+test("idleMind: evita repetir a mesma frase quando recebe as últimas falas", () => {
+  const first = buildIdleReply({
+    topic: "jazz",
+    related: "cinema",
+    intent: "observacao",
+    random: () => 0
+  });
+  const second = buildIdleReply({
+    topic: "jazz",
+    related: "cinema",
+    intent: "observacao",
+    lastReplies: [first],
+    random: () => 0
+  });
+  assert.notEqual(second, first);
+  assert.match(second, /jazz/);
+});
+
+test("idleMind: alterna para pergunta quando outras intenções foram usadas", () => {
+  const thought = buildIdleThought({
+    mood: { happiness: 80, stress: 10, emotion: "JOY" },
+    personality,
+    knownTopics: [{ topic: "jazz", likeness: 80, interactions: 3 }],
+    recent: [],
+    lastTopics: [],
+    lastIntents: ["observacao", "sugestao", "memoria"],
+    random: () => 0
+  });
+  assert.equal(thought.intent, "pergunta");
+  assert.match(thought.reply, /jazz/);
+});
+
+test("idleMind: usa tópico recente quando ainda não há tópicos aprendidos", () => {
+  const choice = chooseIdleTopic({
+    mood: { happiness: 80, stress: 10, emotion: "JOY" },
+    personality: { likes: [], dislikes: [] },
+    knownTopics: [],
+    recent: [{ topics: ["jazz"], user: "Eu adoro jazz." }],
+    lastTopics: []
+  });
+  assert.equal(choice.topic, "jazz");
+});
+
+test("idleMind: não usa saudação genérica como lembrança", () => {
+  const thought = buildIdleThought({
+    mood: { happiness: 80, stress: 10, emotion: "JOY" },
+    personality,
+    knownTopics: [{ topic: "jazz", likeness: 80, interactions: 3 }],
+    recent: [{ topics: ["jazz"], user: "Oi, tudo bem?" }],
+    lastTopics: [],
+    lastIntents: ["observacao", "pergunta", "sugestao"],
+    random: () => 0
+  });
+  assert.notEqual(thought.intent, "memoria");
+  assert.doesNotMatch(thought.reply, /Oi, tudo bem/);
+});

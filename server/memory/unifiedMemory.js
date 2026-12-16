@@ -8,12 +8,13 @@ let workingMemory = [];
 const MAX_WORKING_MEMORY = 20;
 
 // ============ FUNÇÕES PRINCIPAIS ============
-export function addInteraction(userInput, botResponse, emotion) {
+export function addInteraction(userInput, botResponse, emotion, topics = []) {
   const interaction = {
     timestamp: new Date(),
     user: userInput,
     bot: botResponse,
     emotion: emotion,
+    topics: Array.isArray(topics) ? topics.slice(0, 8) : [],
     moodSnapshot: getEmotionState()
   };
   
@@ -45,6 +46,7 @@ export function seedWorkingMemoryFromDb(interactions) {
       user: i.user,
       bot: i.bot,
       emotion: i.emotion || "NEUTRAL",
+      topics: Array.isArray(i.topics) ? i.topics : [],
       moodSnapshot: {
         happiness: i.mood?.happiness ?? 50,
         stress: i.mood?.stress ?? 50,

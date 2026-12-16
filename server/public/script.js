@@ -1107,6 +1107,8 @@ let idleTimer = null;
 let idleAttempts = 0;
 let idleInFlight = false;
 const idleTopicsSeen = [];
+const idleRepliesSeen = [];
+const idleIntentsSeen = [];
 const IDLE_MAX_ATTEMPTS = 3;
 
 function idleEnabled() {
@@ -1136,7 +1138,11 @@ async function fireIdleThought() {
     const res = await fetch('/api/idle-thought', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lastTopics: idleTopicsSeen.slice(-5) })
+      body: JSON.stringify({
+        lastTopics: idleTopicsSeen.slice(-5),
+        lastReplies: idleRepliesSeen.slice(-6),
+        lastIntents: idleIntentsSeen.slice(-2)
+      })
     });
     const data = await res.json().catch(() => ({}));
     if (!data.success) {
@@ -1144,8 +1150,18 @@ async function fireIdleThought() {
       return;
     }
     idleAttempts += 1;
-    idleTopicsSeen.push(data.topic);
-    if (idleTopicsSeen.length > 5) idleTopicsSeen.shift();
+    if (data.topic) {
+      idleTopicsSeen.push(data.topic);
+      if (idleTopicsSeen.length > 5) idleTopicsSeen.shift();
+    }
+    if (data.reply) {
+      idleRepliesSeen.push(data.reply);
+      if (idleRepliesSeen.length > 6) idleRepliesSeen.shift();
+    }
+    if (data.intent) {
+      idleIntentsSeen.push(data.intent);
+      if (idleIntentsSeen.length > 2) idleIntentsSeen.shift();
+    }
     appendChatMessage('bot', data.reply, { idle: true });
     lastReplyText = data.reply;
     updateSpeakButton();

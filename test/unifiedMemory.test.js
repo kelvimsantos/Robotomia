@@ -31,3 +31,11 @@ test("working memory retains only the configured maximum of 20 interactions", ()
   assert.equal(allRecent.at(-1).user, "user-24");
   clearWorkingMemory();
 });
+
+test("working memory keeps the topics of each interaction", () => {
+  clearWorkingMemory();
+  addInteraction("Falei de jazz", "Legal!", "JOY", ["jazz", "cinema"]);
+  const [recent] = getRecentInteractions(1);
+  assert.deepEqual(recent.topics, ["jazz", "cinema"]);
+  clearWorkingMemory();
+});

@@ -262,7 +262,7 @@ REGRAS:
     /* =========================
        7️⃣ APRENDE + GUARDA (RAM + Mongo)
     ========================= */
-    addInteraction(userInput, aiReply, aiEmotion);
+    addInteraction(userInput, aiReply, aiEmotion, allTopics);
 
     // 🧠 aprende gostos/não-gostos + afinidade + engajamento por tópico
     // usa os tópicos já limpos (sem stopwords) para não aprender ruído

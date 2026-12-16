@@ -312,6 +312,9 @@ const setupApp = async () => {
     // 💭 Ronda proativa: pensamento curto quando o usuário fica em silêncio
     const idleCooldowns = new Map();
     app.post("/api/idle-thought", async (req, res) => {
+      if (!isGateOpen(req)) {
+        return res.status(403).json({ success: false, error: "Acesso restrito." });
+      }
       if (process.env.IDLE_THOUGHT_ENABLED === "false") {
         return res.json({ success: false, reason: "disabled" });
       }
@@ -332,12 +335,20 @@ const setupApp = async () => {
             timestamp: item.createdAt
           }));
         }
+        const lastReplies = Array.isArray(req.body?.lastReplies)
+          ? req.body.lastReplies.map((item) => String(item || "").slice(0, 300)).filter(Boolean).slice(-8)
+          : [];
+        const lastIntents = Array.isArray(req.body?.lastIntents)
+          ? req.body.lastIntents.map((item) => String(item || "").trim().toLowerCase()).filter(Boolean).slice(-6)
+          : [];
         const thought = buildIdleThought({
           mood: getEmotionState(),
           personality: getPersonality(),
           knownTopics: getKnownTopics(),
           recent,
-          lastTopics: Array.isArray(req.body?.lastTopics) ? req.body.lastTopics : []
+          lastTopics: Array.isArray(req.body?.lastTopics) ? req.body.lastTopics : [],
+          lastReplies,
+          lastIntents
         });
         if (!thought) return res.json({ success: false, reason: "no-topic" });
         idleCooldowns.set(key, now);
