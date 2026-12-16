@@ -167,7 +167,7 @@ export function chooseIdleTopic({
           recentBoost;
         return { value, weight, likeness };
       })
-      .filter((item) => item && item.value && (item.likeness >= 45 || item.weight >= 2));
+      .filter((item) => item && item.value && item.likeness >= 45);
     candidates = learned.map((item) => item.value);
     weights = learned.map((item) => item.weight);
     if (!candidates.length) {
@@ -186,11 +186,14 @@ export function chooseIdleTopic({
   const topic = pickWeighted(pool, poolWeights, random);
   if (!topic) return null;
 
+  const isDisliked = (value) =>
+    !badMood && dislikes.some((item) => normalize(item) === normalize(value));
   const relatedPool = unique([
-    ...recentList.filter((item) => normalize(item) !== normalize(topic)),
+    ...recentList.filter((item) => normalize(item) !== normalize(topic) && !isDisliked(item)),
     ...likes.filter((item) => normalize(item) !== normalize(topic)),
     ...topics
-      .filter((item) => normalize(item?.topic) !== normalize(topic) && Number(item?.likeness || 0) >= 50)
+      .filter((item) => normalize(item?.topic) !== normalize(topic) &&
+        Number(item?.likeness || 0) >= 50 && !isDisliked(item?.topic))
       .map((item) => item.topic)
   ]).filter(Boolean);
   const related = relatedPool.length
