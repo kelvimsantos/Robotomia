@@ -38,6 +38,7 @@ function makeGithub({ pull = {}, files = [{ filename: "server/x.js" }], merge = 
           mergeable: true,
           mergeable_state: "clean",
           head: { sha: "head123" },
+          base: { ref: "master" },
           title: "Teste",
           ...pull
         };
@@ -119,7 +120,7 @@ test("evolution merge: admin mergeia PR concluído e registra auditoria", async 
   const github = makeGithub();
   const service = createMergeService({
     runRepository: repository,
-    config: { repositories: ["kelvimsantos/Robotomia"], github: { token: "x" } },
+    config: { repositories: ["kelvimsantos/Robotomia"], defaultBranch: "master", github: { token: "x" } },
     githubFactory: () => github.client
   });
 
@@ -139,7 +140,7 @@ test("evolution merge: admin mergeia PR concluído e registra auditoria", async 
 });
 
 test("evolution merge: bloqueia não-admin, run incompleta, PR já mergeado e arquivo protegido", async () => {
-  const config = { repositories: ["kelvimsantos/Robotomia"], github: { token: "x" } };
+  const config = { repositories: ["kelvimsantos/Robotomia"], defaultBranch: "master", github: { token: "x" } };
   const github = makeGithub();
 
   const nonAdmin = createMergeService({
@@ -186,7 +187,7 @@ test("evolution merge: bloqueia não-admin, run incompleta, PR já mergeado e ar
 test("evolution merge: exige token e PR mergeável", async () => {
   const noToken = createMergeService({
     runRepository: makeRepository(makeRun()),
-    config: { repositories: ["kelvimsantos/Robotomia"], github: { token: "" } }
+    config: { repositories: ["kelvimsantos/Robotomia"], defaultBranch: "master", github: { token: "" } }
   });
   await assert.rejects(
     () => noToken.mergeRun("run1", { admin: true, confirm: true }),
@@ -195,11 +196,21 @@ test("evolution merge: exige token e PR mergeável", async () => {
 
   const blocked = createMergeService({
     runRepository: makeRepository(makeRun()),
-    config: { repositories: ["kelvimsantos/Robotomia"], github: { token: "x" } },
+    config: { repositories: ["kelvimsantos/Robotomia"], defaultBranch: "master", github: { token: "x" } },
     githubFactory: () => makeGithub({ pull: { mergeable_state: "blocked" } }).client
   });
   await assert.rejects(
     () => blocked.mergeRun("run1", { admin: true, confirm: true }),
     /estado "blocked"/
+  );
+
+  const wrongBase = createMergeService({
+    runRepository: makeRepository(makeRun()),
+    config: { repositories: ["kelvimsantos/Robotomia"], defaultBranch: "master", github: { token: "x" } },
+    githubFactory: () => makeGithub({ pull: { base: { ref: "develop" } } }).client
+  });
+  await assert.rejects(
+    () => wrongBase.mergeRun("run1", { admin: true, confirm: true }),
+    /esperado "master"/
   );
 });

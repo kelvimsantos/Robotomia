@@ -187,7 +187,7 @@
                       <button class="button ghost" type="button" data-action="refresh">Atualizar esta run</button>
                       <% if (proposal.prUrl && proposal.status === 'completed' && !proposal.mergedAt) { %>
                         <% if (config.githubConfigured) { %>
-                          <button class="button primary" type="button" data-action="merge" data-run-id="<%= proposal.runId %>">✅ Aprovar e mergear</button>
+                          <button class="button primary" type="button" data-action="merge" data-run-id="<%= proposal.runId %>">✅ Aprovar e mergear na <%= config.defaultBranch %></button>
                         <% } else { %>
                           <span class="muted">Merge manual: configure GITHUB_TOKEN para liberar o botão.</span>
                         <% } %>

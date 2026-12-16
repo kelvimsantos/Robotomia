@@ -217,7 +217,7 @@
                   <button class="button ghost" type="button" data-run-refresh="<%= run.id %>">Atualizar run</button>
                   <% if (run.prUrl && run.status === 'completed' && !run.mergedAt) { %>
                     <% if (config.githubConfigured) { %>
-                      <button class="button primary" type="button" data-run-merge="<%= run.id %>">✅ Aprovar e mergear</button>
+                      <button class="button primary" type="button" data-run-merge="<%= run.id %>">✅ Aprovar e mergear na <%= config.defaultBranch %></button>
                     <% } else { %>
                       <span class="muted">Merge manual no GitHub.</span>
                     <% } %>

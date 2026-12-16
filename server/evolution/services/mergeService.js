@@ -41,6 +41,10 @@ export function createMergeService({
     const pull = await client.getPullRequest(parsed);
     if (pull.state !== "open") throw conflict("O Pull Request não está aberto.");
     if (pull.draft) throw conflict("O Pull Request está como draft.");
+    const baseBranch = String(pull.base?.ref || "");
+    if (baseBranch !== config.defaultBranch) {
+      throw conflict(`O PR aponta para "${baseBranch || "branch desconhecida"}"; esperado "${config.defaultBranch}".`);
+    }
     if (pull.mergeable === false) throw conflict("O GitHub não considera este Pull Request mergeável.");
     if (pull.mergeable === null) throw conflict("O GitHub ainda está calculando se o PR é mergeável. Tente novamente em alguns segundos.");
     if (pull.mergeable_state && pull.mergeable_state !== "clean") {
