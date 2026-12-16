@@ -43,6 +43,15 @@ services:
         value: "10"
       - key: EVOLUTION_MAX_RUNS
         value: "5"
+      # Dev Chat: conversa com OpenHands e aprovação antes do commit.
+      - key: DEV_CHAT_ENABLED
+        value: "true"
+      - key: DEV_CHAT_REPOSITORIES
+        value: "kelvimsantos/Robotomia"
+      - key: DEV_CHAT_ACTIVE_REPOSITORY
+        value: "kelvimsantos/Robotomia"
+      - key: DEV_CHAT_DEFAULT_BRANCH
+        value: "master"
       - key: APP_ENCRYPTION_KEY
         sync: false
       - key: APP_URL

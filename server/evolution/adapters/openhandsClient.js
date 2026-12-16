@@ -41,7 +41,10 @@ export function createOpenHandsClient({
     }
     if (!response.ok) {
       const detail = body?.error || body?.detail || body?.message || text || `HTTP ${response.status}`;
-      throw new Error(`OpenHands ${response.status}: ${String(detail).slice(0, 500)}`);
+      const error = new Error(`OpenHands ${response.status}: ${String(detail).slice(0, 500)}`);
+      error.status = response.status;
+      error.code = "openhands_error";
+      throw error;
     }
     return body;
   }
@@ -73,6 +76,23 @@ export function createOpenHandsClient({
       return request(
         `/api/v1/conversation/${encodeURIComponent(appConversationId)}/events/search?limit=${encodeURIComponent(limit)}`
       );
+    },
+
+    sendMessage(appConversationId, text, { run = true } = {}) {
+      return request(`/api/v1/app-conversations/${encodeURIComponent(appConversationId)}/send-message`, {
+        method: "POST",
+        body: JSON.stringify({
+          role: "user",
+          content: [{ type: "text", text: String(text || "") }],
+          run
+        })
+      });
+    },
+
+    resumeSandbox(sandboxId) {
+      return request(`/api/v1/sandboxes/${encodeURIComponent(sandboxId)}/resume`, {
+        method: "POST"
+      });
     }
   };
 }

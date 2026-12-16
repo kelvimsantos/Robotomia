@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dev Chat · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/dev-chat.css?v=1" />
+</head>
+<body class="devChatPage">
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app">⚙️ Conta</a>
+    <a class="button ghost" href="/app/evolution">🧪 Evolução</a>
+    <a class="button ghost" href="/pets">🐾 Pet</a>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="devChatShell">
+    <section class="devChatHero">
+      <div>
+        <span class="eyebrow">Dev Chat · OpenHands</span>
+        <h1>Dev Chat</h1>
+        <p class="muted">
+          Converse com o OpenHands. Ele analisa o projeto, implementa a mudança e
+          <strong>não faz commit nem push</strong> até você aprovar.
+        </p>
+      </div>
+      <div class="devChatHeroMeta">
+        <span class="badge <%= config.openhandsConfigured ? 'badge-good' : 'badge-warn' %>">
+          <%= config.openhandsConfigured ? 'OpenHands configurado' : 'OpenHands sem chave' %>
+        </span>
+        <span class="badge badge-neutral">Repo ativo: <%= activeRepository || 'não definido' %></span>
+        <span class="badge badge-neutral">Branch: <%= config.defaultBranch %></span>
+      </div>
+    </section>
+
+    <% if (error) { %>
+      <div class="devChatAlert" role="alert"><%= error %></div>
+    <% } %>
+
+    <section class="devChatGrid">
+      <div class="devChatCard">
+        <div class="devChatCardHeader">
+          <div>
+            <h2>Nova conversa</h2>
+            <p class="muted">Descreva a mudança. O OpenHands implementa e espera sua aprovação para commitar.</p>
+          </div>
+        </div>
+
+        <form id="devChatForm" class="devChatForm">
+          <div class="devChatFormRow">
+            <label>Repositório
+              <% if (config.repositories.length) { %>
+                <select name="repository" required>
+                  <% config.repositories.forEach((repo) => { %>
+                    <option value="<%= repo %>" <%= repo === activeRepository ? 'selected' : '' %>><%= repo %></option>
+                  <% }) %>
+                </select>
+              <% } else { %>
+                <input name="repository" required placeholder="owner/repo" value="<%= activeRepository %>" />
+              <% } %>
+            </label>
+            <label>Branch
+              <input name="branch" required value="<%= config.defaultBranch %>" />
+            </label>
+          </div>
+
+          <label>O que você quer que o OpenHands faça?
+            <textarea name="message" rows="7" required maxlength="4000" placeholder="Ex.: adicione um botão de exportar a galeria em ZIP, com teste e sem alterar o layout atual."></textarea>
+          </label>
+
+          <div id="devChatError" class="devChatAlert" role="alert" hidden></div>
+
+          <button type="submit" class="button primary devChatSubmit" <%= config.openhandsConfigured ? '' : 'disabled' %>>
+            Iniciar conversa
+          </button>
+          <% if (!config.openhandsConfigured) { %>
+            <p class="muted">Configure OPENHANDS_CLOUD_API_KEY para iniciar conversas.</p>
+          <% } %>
+        </form>
+      </div>
+
+      <div class="devChatCard">
+        <div class="devChatCardHeader">
+          <div>
+            <h2>Conversas recentes</h2>
+            <p class="muted">Abra uma conversa para acompanhar, pedir ajustes ou aprovar o commit.</p>
+          </div>
+        </div>
+
+        <% if (!conversations.length) { %>
+          <div class="devChatEmpty">
+            <strong>Nenhuma conversa ainda.</strong>
+            <span>Crie a primeira usando o formulário ao lado.</span>
+          </div>
+        <% } else { %>
+          <% const statusLabels = { starting: 'Iniciando', running: 'Trabalhando', waiting_approval: 'Aguardando aprovação', committing: 'Commitando', completed: 'Concluído', failed: 'Falhou' }; %>
+          <div class="devChatList">
+            <% conversations.forEach((conversation) => { %>
+              <a class="devChatListItem" href="/app/dev-chat/<%= conversation.id %>">
+                <div class="devChatListItemTop">
+                  <strong><%= conversation.title || 'Conversa' %></strong>
+                  <span class="badge status-<%= conversation.status %>"><%= statusLabels[conversation.status] || conversation.status %></span>
+                </div>
+                <span class="devChatRepo"><%= conversation.repository %>@<%= conversation.branch %></span>
+                <div class="devChatItemMeta">
+                  <span><%= new Date(conversation.createdAt).toLocaleString('pt-BR') %></span>
+                  <% if (conversation.prUrl) { %><span>PR aberto</span><% } %>
+                </div>
+              </a>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+
+  <script src="/dev-chat.js?v=1"></script>
+</body>
+</html>

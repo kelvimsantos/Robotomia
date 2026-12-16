@@ -124,6 +124,27 @@ const setupApp = async () => {
       });
       console.log('ℹ️ Oficina de Evolução desativada; configure EVOLUTION_ENABLED=true para ligar.');
     }
+    // 💬 Dev Chat — conversa com OpenHands e aprovação antes do commit
+    const { isDevChatEnabled, createDevChatModule } = await import("./dev-chat/index.js");
+    if (isDevChatEnabled()) {
+      const devChat = createDevChatModule();
+      app.use("/api/dev-chat", devChat.apiRouter);
+      app.use("/app/dev-chat", devChat.pageRouter);
+      if (!devChat.config.openhands.apiKey) {
+        console.warn('⚠️ Dev Chat ativo sem OPENHANDS_CLOUD_API_KEY; conversas ficarão bloqueadas.');
+      }
+      console.log('💬 Dev Chat configurado em /app/dev-chat');
+    } else {
+      const renderDevChatDisabled = (req, res) => {
+        res.render("dev-chat-disabled", {
+          account: req.account?.user || { name: "Acesso de teste", email: "gate" }
+        });
+      };
+      app.get("/app/dev-chat", renderDevChatDisabled);
+      app.get("/app/dev-chat/:id", renderDevChatDisabled);
+      console.log('ℹ️ Dev Chat desativado; configure DEV_CHAT_ENABLED=true para ligar.');
+    }
+
     console.log('🔐 Acesso rápido: GET /gate · POST /gate');
 
     // 🎤 Transcrição de áudio gravado (Speech-to-Text via Groq Whisper)

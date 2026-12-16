@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= conversation.title || 'Dev Chat' %> · LunaTech</title>
+  <link rel="stylesheet" href="/account.css" />
+  <link rel="stylesheet" href="/dev-chat.css?v=1" />
+</head>
+<body class="devChatPage">
+  <%
+    const statusLabels = {
+      starting: 'Iniciando',
+      running: 'Trabalhando',
+      waiting_approval: 'Aguardando aprovação',
+      committing: 'Commitando',
+      completed: 'Concluído',
+      failed: 'Falhou'
+    };
+    const working = ['starting', 'running', 'committing'].includes(conversation.status);
+  %>
+  <header class="accountHeader">
+    <a class="brand" href="/app">LunaTech</a>
+    <div class="accountWho">
+      <span><%= account.name || account.email %></span>
+      <small><%= account.email %></small>
+    </div>
+    <a class="button ghost" href="/app/dev-chat">💬 Dev Chat</a>
+    <a class="button ghost" href="/app/evolution">🧪 Evolução</a>
+    <a class="button ghost" href="/app">⚙️ Conta</a>
+    <form method="post" action="/logout">
+      <button class="ghost" type="submit">Sair</button>
+    </form>
+  </header>
+
+  <main class="devChatShell" data-conversation-id="<%= conversation.id %>" data-status="<%= conversation.status %>">
+    <section class="devChatHero devChatHeroCompact">
+      <div>
+        <a class="devChatBack" href="/app/dev-chat">← Voltar</a>
+        <h1><%= conversation.title || 'Conversa' %></h1>
+        <p class="muted"><%= conversation.repository %>@<%= conversation.branch %></p>
+      </div>
+      <div class="devChatHeroMeta">
+        <span id="conversationStatusBadge" class="badge status-<%= conversation.status %>"><%= statusLabels[conversation.status] || conversation.status %></span>
+        <% if (conversation.conversationUiUrl) { %>
+          <a class="button ghost" href="<%= conversation.conversationUiUrl %>" target="_blank" rel="noopener">Abrir no OpenHands</a>
+        <% } %>
+      </div>
+    </section>
+
+    <div id="devChatConversationError" class="devChatAlert" role="alert" hidden></div>
+
+    <div id="devChatWorking" class="devChatWorking" <%= working ? '' : 'hidden' %> role="status">
+      <span class="devChatSpinner" aria-hidden="true"></span>
+      <div>
+        <strong>O OpenHands está trabalhando...</strong>
+        <span id="devChatWorkingText">Analisando o projeto, implementando e rodando testes. Ele não fará commit até você aprovar.</span>
+      </div>
+    </div>
+
+    <section class="devChatCard devChatConversationCard">
+      <div class="devChatCardHeader">
+        <div>
+          <h2>Conversa</h2>
+          <p class="muted">O OpenHands implementa primeiro. O commit e o push só acontecem depois da sua aprovação.</p>
+        </div>
+      </div>
+
+      <div id="chatMessages" class="chatMessages">
+        <% (conversation.messages || []).forEach((message) => { %>
+          <article class="chatMessage chatMessage-<%= message.role %>">
+            <span class="chatRole"><%= message.role === 'user' ? 'Você' : 'OpenHands' %></span>
+            <div class="chatText"><%= message.text %></div>
+          </article>
+        <% }) %>
+      </div>
+
+      <div id="approvalBox" class="chatApproval" <%= conversation.status === 'waiting_approval' ? '' : 'hidden' %>>
+        <div>
+          <strong>Implementação pronta para revisão.</strong>
+          <span>O OpenHands ainda não fez commit. Aprove para ele fazer commit, push e abrir o Pull Request.</span>
+        </div>
+        <div class="chatApprovalActions">
+          <button id="approveCommitBtn" class="button primary" type="button">✅ Sim, commitar e enviar</button>
+          <button id="rejectCommitBtn" class="button ghost" type="button">Não, quero ajustar</button>
+        </div>
+      </div>
+
+      <div id="chatPr" class="chatPr" <%= conversation.prUrl ? '' : 'hidden' %>>
+        <strong>Pull Request aberto:</strong>
+        <a id="chatPrLink" href="<%= conversation.prUrl || '#' %>" target="_blank" rel="noopener">Abrir Pull Request</a>
+      </div>
+
+      <form id="devChatMessageForm" class="devChatMessageForm">
+        <label for="devChatMessageInput">Mensagem para o OpenHands</label>
+        <textarea id="devChatMessageInput" rows="3" maxlength="4000" placeholder="Peça um ajuste ou tire uma dúvida. O commit continua bloqueado até você aprovar."></textarea>
+        <div class="devChatMessageActions">
+          <button id="devChatSendBtn" type="submit" class="button primary" <%= working || conversation.status === 'completed' ? 'disabled' : '' %>>Enviar mensagem</button>
+          <span class="muted">O envio fica bloqueado enquanto o OpenHands trabalha.</span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="/dev-chat.js?v=1"></script>
+</body>
+</html>
