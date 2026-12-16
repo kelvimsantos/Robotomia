@@ -25,6 +25,7 @@ Fluxo:
 Configuração mínima:
 
 ```env
+# Opcional: se não definir, o Dev Chat ativa quando a chave OpenHands existir.
 DEV_CHAT_ENABLED=true
 DEV_CHAT_REPOSITORIES=kelvimsantos/Robotomia
 DEV_CHAT_ACTIVE_REPOSITORY=kelvimsantos/Robotomia

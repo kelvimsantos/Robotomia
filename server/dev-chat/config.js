@@ -29,9 +29,9 @@ function parseNumber(value, fallback) {
 }
 
 export function loadDevChatConfig(env = process.env) {
-  const productionGuard = env.NODE_ENV === "production" && env.DEV_CHAT_ENABLED === undefined;
+  const hasOpenHandsKey = Boolean(env.OPENHANDS_CLOUD_API_KEY || env.OPENHANDS_API_KEY);
   return {
-    enabled: parseBoolean(env.DEV_CHAT_ENABLED, TEST_CONFIG.enabled) && !productionGuard,
+    enabled: parseBoolean(env.DEV_CHAT_ENABLED, hasOpenHandsKey),
     repositories: parseList(
       env.DEV_CHAT_REPOSITORIES ?? env.EVOLUTION_REPOSITORIES,
       TEST_CONFIG.repositories

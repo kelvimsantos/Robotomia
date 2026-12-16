@@ -264,7 +264,7 @@ test("dev chat: detecta PR e conclusão depois do commit aprovado", async () => 
   assert.match(finished.lastMessage, /FINALIZADO/);
 });
 
-test("dev chat: configuração exige ativação explícita em produção", () => {
+test("dev chat: configuração ativa quando a chave OpenHands existe", () => {
   const config = loadDevChatConfig({
     DEV_CHAT_ENABLED: "true",
     DEV_CHAT_REPOSITORIES: "kelvimsantos/Robotomia",
@@ -276,7 +276,8 @@ test("dev chat: configuração exige ativação explícita em produção", () =>
   assert.equal(config.openhands.apiKey, "x");
 
   assert.equal(isDevChatEnabled({ NODE_ENV: "production" }), false);
-  assert.equal(isDevChatEnabled({ NODE_ENV: "production", DEV_CHAT_ENABLED: "true" }), true);
+  assert.equal(isDevChatEnabled({ NODE_ENV: "production", OPENHANDS_CLOUD_API_KEY: "x" }), true);
+  assert.equal(isDevChatEnabled({ NODE_ENV: "production", OPENHANDS_CLOUD_API_KEY: "x", DEV_CHAT_ENABLED: "false" }), false);
 });
 
 test("dev chat: bloqueia repositório fora do ativo e lista vazia", async () => {
